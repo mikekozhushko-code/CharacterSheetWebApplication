@@ -9,6 +9,45 @@ const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
 const rollDice      = (sides) => Math.floor(Math.random() * sides) + 1;
 const GRID_DEFAULTS = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
 
+// ─── 2D Visibility (shadow casting) ──────────────────────────────────────────
+function raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
+    const wx = x2 - x1, wy = y2 - y1;
+    const denom = dx * wy - dy * wx;
+    if (Math.abs(denom) < 1e-10) return null;
+    const tx = x1 - ox, ty = y1 - oy;
+    const t = (tx * wy - ty * wx) / denom;
+    const s = (tx * dy - ty * dx) / denom;
+    if (t < 0 || s < 0 || s > 1) return null;
+    return t;
+}
+
+function computeVisibilityPolygon(ox, oy, radius, walls) {
+    const angles = [];
+    walls.forEach(w => {
+        [w.x1 - ox, w.x2 - ox].forEach((dx, i) => {
+            const dy = (i === 0 ? w.y1 : w.y2) - oy;
+            const a = Math.atan2(dy, dx);
+            angles.push(a - 0.0001, a, a + 0.0001);
+        });
+    });
+    // Add boundary samples so open areas stay circular
+    for (let i = 0; i < 72; i++) angles.push((i / 72) * Math.PI * 2 - Math.PI);
+
+    const points = [];
+    angles.forEach(angle => {
+        const dx = Math.cos(angle), dy = Math.sin(angle);
+        let minT = radius;
+        walls.forEach(w => {
+            const t = raySegmentIntersect(ox, oy, dx, dy, w.x1, w.y1, w.x2, w.y2);
+            if (t !== null && t < minT) minT = t;
+        });
+        points.push({ x: ox + dx * minT, y: oy + dy * minT, angle });
+    });
+
+    points.sort((a, b) => a.angle - b.angle);
+    return points;
+}
+
 // ─── SplashScreen ─────────────────────────────────────────────────────────────
 const SplashScreen = () => (
     <div style={splashStyle}>
@@ -158,6 +197,11 @@ const GameTable = () => {
     const [fogMode,       setFogMode]       = useState(false);
     const [fogDrawing,    setFogDrawing]    = useState(null);
 
+    const [walls,         setWalls]         = useState([]);
+    const [wallMode,      setWallMode]      = useState(false);
+    const [wallDrawing,   setWallDrawing]   = useState(null);
+    const wallStartRef = useRef(null);
+
     const fogCanvasRef   = useRef(null);
     const fogStartRef    = useRef(null);
     const activeSceneIdRef = useRef(activeSceneId);
@@ -174,6 +218,7 @@ const GameTable = () => {
                 setObjects(data.payload.tokens || []);
                 setSessionPlayers(data.payload.players || []);
                 setFogZones(data.payload.fog_zones || []);
+                setWalls(data.payload.walls || []);
                 if (data.payload.grid) setGrid(data.payload.grid);
                 break;
             case 'move_token':
@@ -195,6 +240,7 @@ const GameTable = () => {
                 setActiveSceneId(data.payload.scene_id);
                 setIsVisible(false);
                 setFogZones(data.payload.fog_zones || []);
+                setWalls(data.payload.walls || []);
                 if (data.payload.grid) setGrid(data.payload.grid);
                 setScenes((prev) => {
                     const scene = prev.find((s) => s.id === data.payload.scene_id);
@@ -219,6 +265,9 @@ const GameTable = () => {
                 break;
             case 'update_fog':
                 setFogZones(data.payload.fog_zones || []);
+                break;
+            case 'update_walls':
+                setWalls(data.payload.walls || []);
                 break;
             case 'players_update':
                 setSessionPlayers(data.payload);
@@ -305,6 +354,40 @@ const GameTable = () => {
 
     const handleClearFog = () => handleUpdateFog([]);
 
+    // ── Walls ─────────────────────────────────────────────────────────────────
+    const handleUpdateWalls = useCallback((updated) => {
+        setWalls(updated);
+        wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: updated });
+    }, [wsSend]);
+
+    const handleClearWalls = () => handleUpdateWalls([]);
+
+    const onWallMouseDown = (e) => {
+        if (!wallMode || e.button !== 0) return;
+        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        wallStartRef.current = { x, y };
+        setWallDrawing({ x1: x, y1: y, x2: x, y2: y });
+    };
+
+    const onWallMouseMove = (e) => {
+        if (!wallMode || !wallStartRef.current) return;
+        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        setWallDrawing({ x1: wallStartRef.current.x, y1: wallStartRef.current.y, x2: x, y2: y });
+    };
+
+    const onWallMouseUp = () => {
+        if (!wallMode || !wallStartRef.current) return;
+        const start = wallStartRef.current;
+        wallStartRef.current = null;
+        if (wallDrawing) {
+            const dx = wallDrawing.x2 - wallDrawing.x1, dy = wallDrawing.y2 - wallDrawing.y1;
+            if (Math.sqrt(dx * dx + dy * dy) > 5) {
+                handleUpdateWalls([...walls, wallDrawing]);
+            }
+        }
+        setWallDrawing(null);
+    };
+
     const handleUpdateTokenVision = (tokenId, vision) => {
         setObjects((prev) => {
             const updated = prev.map((o) => o.id === tokenId ? { ...o, vision } : o);
@@ -341,7 +424,7 @@ const GameTable = () => {
         setFogDrawing(null);
     };
 
-    // Fog canvas render
+    // Fog + walls canvas render
     useEffect(() => {
         const canvas = fogCanvasRef.current;
         const viewport = viewportRef.current;
@@ -355,35 +438,84 @@ const GameTable = () => {
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, vw, vh);
 
+        const { zoom, x: camX, y: camY } = camera;
         const allZones = fogDrawing ? [...fogZones, fogDrawing] : fogZones;
-        if (allZones.length === 0) return;
+        const hasWalls = walls.length > 0 || wallDrawing;
 
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = isMaster ? 'rgba(20,10,0,0.28)' : 'rgba(0,0,0,0.92)';
-        allZones.forEach(({ x, y, w: zw, h: zh }) => {
-            ctx.fillRect(x * camera.zoom + camera.x, y * camera.zoom + camera.y, zw * camera.zoom, zh * camera.zoom);
-        });
-        ctx.restore();
+        if (allZones.length === 0 && !hasWalls) return;
 
-        // Cut vision circles
-        ctx.save();
-        ctx.globalCompositeOperation = 'destination-out';
-        objects.forEach((obj) => {
-            if (!obj.vision) return;
-            const cx = (obj.x + obj.w / 2) * camera.zoom + camera.x;
-            const cy = (obj.y + obj.h / 2) * camera.zoom + camera.y;
-            const r  = obj.vision * camera.zoom;
-            const g  = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
-            g.addColorStop(0, 'rgba(0,0,0,1)');
-            g.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.fillStyle = g;
-            ctx.fill();
-        });
-        ctx.restore();
-    }, [fogZones, fogDrawing, camera, objects, isMaster]);
+        // Phase 1: draw fog zones
+        if (allZones.length > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = isMaster ? 'rgba(20,10,0,0.28)' : 'rgba(0,0,0,0.92)';
+            allZones.forEach(({ x, y, w: zw, h: zh }) => {
+                ctx.fillRect(x * zoom + camX, y * zoom + camY, zw * zoom, zh * zoom);
+            });
+            ctx.restore();
+        }
+
+        // Phase 2: cut vision (destination-out), respecting walls
+        if (allZones.length > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'destination-out';
+            objects.forEach((obj) => {
+                if (!obj.vision) return;
+                const wx = obj.x + obj.w / 2, wy = obj.y + obj.h / 2;
+                const cx = wx * zoom + camX, cy = wy * zoom + camY;
+                const r  = obj.vision * zoom;
+
+                if (walls.length > 0) {
+                    // Visibility polygon — walls block line of sight
+                    const pts = computeVisibilityPolygon(wx, wy, obj.vision, walls);
+                    ctx.save();
+                    ctx.beginPath();
+                    pts.forEach(({ x, y }, i) => {
+                        const sx = x * zoom + camX, sy = y * zoom + camY;
+                        i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+                    });
+                    ctx.closePath();
+                    ctx.clip();
+                    const g = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
+                    g.addColorStop(0, 'rgba(0,0,0,1)');
+                    g.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = g;
+                    ctx.fill();
+                    ctx.restore();
+                } else {
+                    // No walls — plain circle with soft edge
+                    const g = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
+                    g.addColorStop(0, 'rgba(0,0,0,1)');
+                    g.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = g;
+                    ctx.fill();
+                }
+            });
+            ctx.restore();
+        }
+
+        // Phase 3: draw wall lines (master only)
+        if (isMaster && hasWalls) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.strokeStyle = 'rgba(220, 90, 40, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            const drawLine = (w) => {
+                ctx.beginPath();
+                ctx.moveTo(w.x1 * zoom + camX, w.y1 * zoom + camY);
+                ctx.lineTo(w.x2 * zoom + camX, w.y2 * zoom + camY);
+                ctx.stroke();
+            };
+            walls.forEach(drawLine);
+            if (wallDrawing) drawLine(wallDrawing);
+            ctx.restore();
+        }
+    }, [fogZones, fogDrawing, walls, wallDrawing, camera, objects, isMaster]);
 
     // ── Scene actions ─────────────────────────────────────────────────────────
     const handleAddScene = () => wsSend('add_scene', { name: `Сцена ${scenes.length + 1}` });
@@ -481,8 +613,12 @@ const GameTable = () => {
 
     // ── Viewport handlers (pan + drag/resize compose here) ───────────────────
     const onViewportMouseDown = (e) => {
+        if (wallMode) {
+            const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+            if (!getObjectAt(x, y)) onWallMouseDown(e);
+            return;
+        }
         if (fogMode) {
-            // In fog mode: drag token/image if clicked on one, else draw fog
             const { x, y } = toCanvasCoords(e.clientX, e.clientY);
             if (!getObjectAt(x, y)) onFogMouseDown(e);
             return;
@@ -490,6 +626,10 @@ const GameTable = () => {
         onPanStart(e);
     };
     const onViewportMouseMove = (e) => {
+        if (wallMode) {
+            if (dragging || resizing) { onMouseMove(e); } else { onWallMouseMove(e); }
+            return;
+        }
         if (fogMode) {
             if (dragging || resizing) { onMouseMove(e); } else { onFogMouseMove(e); }
             return;
@@ -498,6 +638,10 @@ const GameTable = () => {
         onMouseMove(e);
     };
     const onViewportMouseUp = (e) => {
+        if (wallMode) {
+            if (dragging || resizing) { onPanEnd(e); onMouseUp(); } else { onWallMouseUp(); }
+            return;
+        }
         if (fogMode) {
             if (dragging || resizing) { onPanEnd(e); onMouseUp(); } else { onFogMouseUp(); }
             return;
@@ -760,7 +904,7 @@ const GameTable = () => {
 
                                     <button
                                         style={{ ...toolBtnStyle, color: fogMode ? '#ffc400' : '#e0d6c8', borderColor: fogMode ? '#ffc400' : '#3a2e1e', backgroundColor: fogMode ? '#2a1f00' : 'transparent' }}
-                                        onClick={() => setFogMode(p => !p)}
+                                        onClick={() => { setFogMode(p => !p); setWallMode(false); }}
                                         title="Намалювати туман (клік+тягни)"
                                     >🌫 Fog</button>
                                     {fogZones.length > 0 && (
@@ -769,6 +913,19 @@ const GameTable = () => {
                                             onClick={handleClearFog}
                                             title="Очистити весь туман"
                                         >✕ Clear Fog</button>
+                                    )}
+
+                                    <button
+                                        style={{ ...toolBtnStyle, color: wallMode ? '#ff6b35' : '#e0d6c8', borderColor: wallMode ? '#ff6b35' : '#3a2e1e', backgroundColor: wallMode ? '#200f00' : 'transparent' }}
+                                        onClick={() => { setWallMode(p => !p); setFogMode(false); }}
+                                        title="Намалювати стіну (клік+тягни)"
+                                    >🧱 Walls</button>
+                                    {walls.length > 0 && (
+                                        <button
+                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#e57373' }}
+                                            onClick={handleClearWalls}
+                                            title="Очистити всі стіни"
+                                        >✕ Clear Walls</button>
                                     )}
 
                                     <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px', alignItems: 'center' }}>
