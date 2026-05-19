@@ -48,6 +48,29 @@ function computeVisibilityPolygon(ox, oy, radius, walls) {
     return points;
 }
 
+// ─── Wall collision detection ─────────────────────────────────────────────────
+function segmentsIntersect(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) {
+    const d1x = ax2 - ax1, d1y = ay2 - ay1;
+    const d2x = bx2 - bx1, d2y = by2 - by1;
+    const cross = d1x * d2y - d1y * d2x;
+    if (Math.abs(cross) < 1e-10) return false;
+    const t = ((bx1 - ax1) * d2y - (by1 - ay1) * d2x) / cross;
+    const u = ((bx1 - ax1) * d1y - (by1 - ay1) * d1x) / cross;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+function wallBlocksRect(wall, rx, ry, rw, rh) {
+    const { x1, y1, x2, y2 } = wall;
+    // Point inside rect
+    const inRect = (px, py) => px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
+    if (inRect(x1, y1) || inRect(x2, y2)) return true;
+    // Wall crosses any rect edge
+    return segmentsIntersect(x1, y1, x2, y2, rx,      ry,      rx + rw, ry)
+        || segmentsIntersect(x1, y1, x2, y2, rx + rw, ry,      rx + rw, ry + rh)
+        || segmentsIntersect(x1, y1, x2, y2, rx + rw, ry + rh, rx,      ry + rh)
+        || segmentsIntersect(x1, y1, x2, y2, rx,      ry + rh, rx,      ry);
+}
+
 // ─── SplashScreen ─────────────────────────────────────────────────────────────
 const SplashScreen = () => (
     <div style={splashStyle}>
@@ -614,8 +637,7 @@ const GameTable = () => {
     // ── Viewport handlers (pan + drag/resize compose here) ───────────────────
     const onViewportMouseDown = (e) => {
         if (wallMode) {
-            const { x, y } = toCanvasCoords(e.clientX, e.clientY);
-            if (!getObjectAt(x, y)) onWallMouseDown(e);
+            onWallMouseDown(e);
             return;
         }
         if (fogMode) {
@@ -627,7 +649,7 @@ const GameTable = () => {
     };
     const onViewportMouseMove = (e) => {
         if (wallMode) {
-            if (dragging || resizing) { onMouseMove(e); } else { onWallMouseMove(e); }
+            onWallMouseMove(e);
             return;
         }
         if (fogMode) {
@@ -639,7 +661,7 @@ const GameTable = () => {
     };
     const onViewportMouseUp = (e) => {
         if (wallMode) {
-            if (dragging || resizing) { onPanEnd(e); onMouseUp(); } else { onWallMouseUp(); }
+            onWallMouseUp();
             return;
         }
         if (fogMode) {
@@ -690,7 +712,19 @@ const GameTable = () => {
         }
         if (dragging) {
             const pos = snapToGrid(x - dragging.offsetX, y - dragging.offsetY);
-            setObjects((prev) => prev.map((o) => o.id === dragging.id ? { ...o, ...pos } : o));
+            setObjects((prev) => {
+                const token = prev.find(o => o.id === dragging.id);
+                // Only apply wall collision to tokens (not background images)
+                if (!token || token.type !== 'token' || walls.length === 0) {
+                    return prev.map(o => o.id === dragging.id ? { ...o, ...pos } : o);
+                }
+                const blocked = (nx, ny) => walls.some(w => wallBlocksRect(w, nx, ny, token.w, token.h));
+                let fx = token.x, fy = token.y;
+                if (!blocked(pos.x, pos.y))       { fx = pos.x; fy = pos.y; }
+                else if (!blocked(pos.x, token.y)) { fx = pos.x; }
+                else if (!blocked(token.x, pos.y)) { fy = pos.y; }
+                return prev.map(o => o.id === dragging.id ? { ...o, x: fx, y: fy } : o);
+            });
         }
     };
 
@@ -810,7 +844,7 @@ const GameTable = () => {
                                 <GridOverlay camera={camera} grid={grid} viewportRef={viewportRef} zIndex={2} />
 
                                 {/* Layer 3 — tokens */}
-                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: fogMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={onMouseDown}>
+                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : fogMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={wallMode ? undefined : onMouseDown}>
                                     {objects.map((obj) => {
                                         const hpPct = (obj.type === 'token' && obj.hp_max)
                                             ? Math.max(0, obj.hp_current / obj.hp_max) : null;
@@ -869,7 +903,7 @@ const GameTable = () => {
                                 {/* Layer 5 — click targets for images */}
                                 <div style={{ ...transformStyle, zIndex: 5, pointerEvents: 'none' }}>
                                     {objects.filter(o => o.type === 'image').map((obj) => (
-                                        <div key={obj.id} onMouseDown={onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: 'grab', pointerEvents: 'auto' }}>
+                                        <div key={obj.id} onMouseDown={wallMode ? undefined : onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: wallMode ? 'crosshair' : 'grab', pointerEvents: 'auto' }}>
                                             {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
                                         </div>
                                     ))}
