@@ -215,6 +215,14 @@ const GameTable = () => {
     const [wallDrawing,   setWallDrawing]   = useState(null);
     const wallStartRef = useRef(null);
 
+    const [initiativeList,    setInitiativeList]    = useState([]);
+    const [initiativeTurnId,  setInitiativeTurnId]  = useState(null);
+    const [initiativeRound,   setInitiativeRound]   = useState(1);
+    const [initiativeVisible, setInitiativeVisible] = useState(false);
+    const [showInitForm,      setShowInitForm]      = useState(false);
+    const [newEntryName,      setNewEntryName]      = useState('');
+    const [newEntryInit,      setNewEntryInit]      = useState('');
+
     const fogCanvasRef   = useRef(null);
     const fogStartRef    = useRef(null);
     const activeSceneIdRef = useRef(activeSceneId);
@@ -233,6 +241,13 @@ const GameTable = () => {
                 setFogZones(data.payload.fog_zones || []);
                 setWalls(data.payload.walls || []);
                 if (data.payload.grid) setGrid(data.payload.grid);
+                if (data.payload.initiative) {
+                    const init = data.payload.initiative;
+                    setInitiativeList(init.list || []);
+                    setInitiativeTurnId(init.turn_id ?? null);
+                    setInitiativeRound(init.round ?? 1);
+                    setInitiativeVisible(init.visible ?? false);
+                }
                 break;
             case 'move_token':
                 setObjects((prev) => prev.map((o) =>
@@ -281,6 +296,12 @@ const GameTable = () => {
                 break;
             case 'update_walls':
                 setWalls(data.payload.walls || []);
+                break;
+            case 'update_initiative':
+                setInitiativeList(data.payload.list || []);
+                setInitiativeTurnId(data.payload.turn_id ?? null);
+                setInitiativeRound(data.payload.round ?? 1);
+                setInitiativeVisible(data.payload.visible ?? false);
                 break;
             case 'players_update':
                 setSessionPlayers(data.payload);
@@ -374,6 +395,82 @@ const GameTable = () => {
     }, [wsSend]);
 
     const handleClearWalls = () => handleUpdateWalls([]);
+
+    // ── Initiative tracker ────────────────────────────────────────────────────
+    const sendInitiative = useCallback((list, turnId, round, visible) => {
+        wsSend('update_initiative', { list, turn_id: turnId, round, visible });
+    }, [wsSend]);
+
+    const handleImportTokens = () => {
+        const newList = [...initiativeList];
+        objects.filter(o => o.type === 'token').forEach(o => {
+            if (!newList.find(e => e.token_id === o.id)) {
+                newList.push({
+                    id: String(o.id),
+                    name: o.label || 'Токен',
+                    initiative: 0,
+                    hp_current: o.hp_current ?? null,
+                    hp_max: o.hp_max ?? null,
+                    character_id: o.character_id ?? null,
+                    token_id: o.id,
+                });
+            }
+        });
+        setInitiativeList(newList);
+        sendInitiative(newList, initiativeTurnId, initiativeRound, initiativeVisible);
+    };
+
+    const handleAddInitEntry = () => {
+        if (!newEntryName.trim()) return;
+        const entry = {
+            id: String(Date.now()),
+            name: newEntryName.trim(),
+            initiative: Number(newEntryInit) || 0,
+            hp_current: null, hp_max: null,
+            character_id: null, token_id: null,
+        };
+        const newList = [...initiativeList, entry].sort((a, b) => b.initiative - a.initiative);
+        setInitiativeList(newList);
+        sendInitiative(newList, initiativeTurnId, initiativeRound, initiativeVisible);
+        setNewEntryName(''); setNewEntryInit(''); setShowInitForm(false);
+    };
+
+    const handleInitiativeChange = (id, value) => {
+        const newList = initiativeList.map(e => e.id === id ? { ...e, initiative: Number(value) || 0 } : e);
+        setInitiativeList(newList);
+        sendInitiative(newList, initiativeTurnId, initiativeRound, initiativeVisible);
+    };
+
+    const handleDeleteInitEntry = (id) => {
+        const newList = initiativeList.filter(e => e.id !== id);
+        const newTurnId = initiativeTurnId === id ? null : initiativeTurnId;
+        setInitiativeList(newList);
+        if (initiativeTurnId === id) setInitiativeTurnId(null);
+        sendInitiative(newList, newTurnId, initiativeRound, initiativeVisible);
+    };
+
+    const handleNextTurn = () => {
+        if (initiativeList.length === 0) return;
+        const sorted = [...initiativeList].sort((a, b) => b.initiative - a.initiative);
+        const idx = sorted.findIndex(e => e.id === initiativeTurnId);
+        let next = idx + 1, nextRound = initiativeRound;
+        if (next >= sorted.length) { next = 0; nextRound += 1; }
+        const nextId = sorted[next].id;
+        setInitiativeTurnId(nextId);
+        setInitiativeRound(nextRound);
+        sendInitiative(initiativeList, nextId, nextRound, initiativeVisible);
+    };
+
+    const handleToggleInitVisible = () => {
+        const v = !initiativeVisible;
+        setInitiativeVisible(v);
+        sendInitiative(initiativeList, initiativeTurnId, initiativeRound, v);
+    };
+
+    const handleClearInitiative = () => {
+        setInitiativeList([]); setInitiativeTurnId(null); setInitiativeRound(1);
+        sendInitiative([], null, 1, initiativeVisible);
+    };
 
     const onWallMouseDown = (e) => {
         if (!wallMode || e.button !== 0) return;
@@ -1032,6 +1129,94 @@ const GameTable = () => {
                         })}
                     </div>
 
+                    {/* Initiative tracker */}
+                    {(isMaster || initiativeVisible) && (
+                        <div style={initiativeSectionStyle}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                                <span style={{ color: '#888', fontSize: '11px', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                                    ⚔ Ініціатива{initiativeList.length > 0 ? ` · R${initiativeRound}` : ''}
+                                </span>
+                                {isMaster && (
+                                    <div style={{ display: 'flex', gap: 3 }}>
+                                        <button style={initSmallBtn} onClick={handleToggleInitVisible} title={initiativeVisible ? 'Приховати від гравців' : 'Показати гравцям'}>
+                                            {initiativeVisible ? '👁' : '🙈'}
+                                        </button>
+                                        {initiativeList.length > 0 && (
+                                            <button style={initSmallBtn} onClick={handleClearInitiative} title="Очистити список">✕</button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {initiativeList.length === 0 && isMaster && (
+                                <p style={{ color: '#555', fontSize: '10px', textAlign: 'center', margin: '4px 0 6px' }}>Список порожній</p>
+                            )}
+
+                            {[...initiativeList].sort((a, b) => b.initiative - a.initiative).map((entry) => {
+                                const isActive = entry.id === initiativeTurnId;
+                                return (
+                                    <div key={entry.id} style={{
+                                        display: 'flex', alignItems: 'center', gap: 4,
+                                        padding: '3px 5px', borderRadius: 5, marginBottom: 3,
+                                        backgroundColor: isActive ? '#2a1f00' : '#0d0d0d',
+                                        border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
+                                    }}>
+                                        {isMaster ? (
+                                            <input
+                                                type="number"
+                                                value={entry.initiative}
+                                                onChange={e => handleInitiativeChange(entry.id, e.target.value)}
+                                                style={{ width: 30, background: 'transparent', border: 'none', color: '#ffc400', fontSize: 11, fontWeight: 'bold', textAlign: 'center', padding: 0, outline: 'none' }}
+                                            />
+                                        ) : (
+                                            <span style={{ width: 30, fontSize: 11, fontWeight: 'bold', color: '#ffc400', textAlign: 'center', flexShrink: 0 }}>{entry.initiative}</span>
+                                        )}
+                                        <span style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#e0d6c8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            {isActive ? '▶ ' : ''}{entry.name}
+                                        </span>
+                                        {isMaster && (
+                                            <button onClick={() => handleDeleteInitEntry(entry.id)} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 12, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+
+                            {isMaster && (
+                                <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
+                                    <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleImportTokens}>+ Токени</button>
+                                    <button style={{ ...initSmallBtn, flex: 1 }} onClick={() => setShowInitForm(p => !p)}>+ Вручну</button>
+                                </div>
+                            )}
+                            {isMaster && showInitForm && (
+                                <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                    <input
+                                        placeholder="Ім'я"
+                                        value={newEntryName}
+                                        onChange={e => setNewEntryName(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()}
+                                        style={initInputStyle}
+                                    />
+                                    <div style={{ display: 'flex', gap: 3 }}>
+                                        <input
+                                            placeholder="Init" type="number"
+                                            value={newEntryInit}
+                                            onChange={e => setNewEntryInit(e.target.value)}
+                                            onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()}
+                                            style={{ ...initInputStyle, width: 42 }}
+                                        />
+                                        <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleAddInitEntry}>OK</button>
+                                    </div>
+                                </div>
+                            )}
+                            {isMaster && initiativeList.length > 0 && (
+                                <button
+                                    style={{ ...initSmallBtn, width: '100%', marginTop: 5, color: '#ffc400', borderColor: '#5e3a03' }}
+                                    onClick={handleNextTurn}
+                                >▶ Наступний хід</button>
+                            )}
+                        </div>
+                    )}
+
                     <div style={logSectionStyle}>
                         <div style={panelLabelStyle}>📜 Roll Log</div>
                         <div style={logListStyle}>
@@ -1078,7 +1263,10 @@ const toolBtnStyle       = { backgroundColor: 'transparent', color: '#e0d6c8', b
 const btnDangerStyle     = { backgroundColor: 'transparent', color: '#e57373', border: '1px solid #e57373', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer', fontSize: '13px' };
 const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', border: '1px solid #81c784', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer', fontSize: '13px' };
 
-const playersSectionStyle = { padding: '10px 12px', borderBottom: '1px solid #3a2e1e', display: 'flex', flexDirection: 'column', gap: '6px' };
+const playersSectionStyle  = { padding: '10px 12px', borderBottom: '1px solid #3a2e1e', display: 'flex', flexDirection: 'column', gap: '6px' };
+const initiativeSectionStyle = { padding: '8px 12px', borderBottom: '1px solid #3a2e1e' };
+const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#888', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4 };
+const initInputStyle = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 10, padding: '2px 6px', width: '100%', outline: 'none', boxSizing: 'border-box' };
 const playerCardStyle     = { display: 'flex', alignItems: 'center', gap: '6px', padding: '5px', borderRadius: '6px', backgroundColor: '#0d0d0d' };
 const playerAvatarStyle   = { width: '28px', height: '28px', borderRadius: '50%', overflow: 'hidden', backgroundColor: '#2a1f00', border: '1px solid #3a2e1e', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 const genTokenBtnStyle    = { background: 'none', border: '1px solid #5e3a03', borderRadius: '4px', color: '#ffc400', cursor: 'pointer', fontSize: '12px', padding: '2px 5px', flexShrink: 0, lineHeight: 1.2 };

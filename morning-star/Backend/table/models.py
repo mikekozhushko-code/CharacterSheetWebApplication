@@ -15,6 +15,8 @@ class GameSession(models.Model):
         null=True, blank=True, related_name='+'
     )
 
+    initiative_data = models.JSONField(default=dict)
+
     def save(self, *args, **kwargs):
         if not self.code:
             self.code = uuid.uuid4().hex[:8].upper()

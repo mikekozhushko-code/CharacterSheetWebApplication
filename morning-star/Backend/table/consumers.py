@@ -44,6 +44,8 @@ class TableConsumer(AsyncWebsocketConsumer):
             'update_fog':    self.handle_update_fog,
             # ── Стіни ──
             'update_walls':  self.handle_update_walls,
+            # ── Ініціатива ──
+            'update_initiative': self.handle_update_initiative,
         }
         # character_hp_changed is only sent server→client (from characters/views.py), not client→server
         handler = handlers.get(msg_type)
@@ -208,6 +210,19 @@ class TableConsumer(AsyncWebsocketConsumer):
             'message': {'type': 'update_walls', 'payload': payload}
         })
 
+    async def handle_update_initiative(self, payload):
+        if not await self.is_master():
+            return
+        await self.save_initiative(payload)
+        await self.channel_layer.group_send(self.room_group, {
+            'type':    'broadcast',
+            'message': {'type': 'update_initiative', 'payload': payload}
+        })
+
+    @database_sync_to_async
+    def save_initiative(self, data):
+        GameSession.objects.filter(code=self.session_code).update(initiative_data=data)
+
     @database_sync_to_async
     def save_fog(self, scene_id, fog_zones):
         if scene_id is not None:
@@ -287,6 +302,7 @@ class TableConsumer(AsyncWebsocketConsumer):
                 'players':         players,
                 'fog_zones':       list(active.fog_zones) if active else [],
                 'walls':           list(active.walls) if active else [],
+                'initiative':      session.initiative_data or {},
                 'grid': {
                     'enabled': active.grid_enabled,
                     'snap':    active.grid_snap,
