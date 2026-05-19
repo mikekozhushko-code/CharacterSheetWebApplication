@@ -9,7 +9,7 @@ const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
 const rollDice      = (sides) => Math.floor(Math.random() * sides) + 1;
 const GRID_DEFAULTS = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
 
-// ─── 2D Visibility (shadow casting) ──────────────────────────────────────────
+// ─── 2D Visibility (shadow casting) — works with wall rectangles ──────────────
 function raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
     const wx = x2 - x1, wy = y2 - y1;
     const denom = dx * wy - dy * wx;
@@ -21,54 +21,44 @@ function raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
     return t;
 }
 
-function computeVisibilityPolygon(ox, oy, radius, walls) {
+// Each wall rect contributes 4 edge segments for ray casting
+function rectEdges(r) {
+    return [
+        [r.x,       r.y,       r.x + r.w, r.y      ],
+        [r.x + r.w, r.y,       r.x + r.w, r.y + r.h],
+        [r.x + r.w, r.y + r.h, r.x,       r.y + r.h],
+        [r.x,       r.y + r.h, r.x,       r.y      ],
+    ];
+}
+
+function computeVisibilityPolygon(ox, oy, radius, wallRects) {
+    const segs = wallRects.flatMap(rectEdges);
     const angles = [];
-    walls.forEach(w => {
-        [w.x1 - ox, w.x2 - ox].forEach((dx, i) => {
-            const dy = (i === 0 ? w.y1 : w.y2) - oy;
-            const a = Math.atan2(dy, dx);
+    wallRects.forEach(r => {
+        [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].forEach(([cx, cy]) => {
+            const a = Math.atan2(cy - oy, cx - ox);
             angles.push(a - 0.0001, a, a + 0.0001);
         });
     });
-    // Add boundary samples so open areas stay circular
     for (let i = 0; i < 72; i++) angles.push((i / 72) * Math.PI * 2 - Math.PI);
 
     const points = [];
     angles.forEach(angle => {
         const dx = Math.cos(angle), dy = Math.sin(angle);
         let minT = radius;
-        walls.forEach(w => {
-            const t = raySegmentIntersect(ox, oy, dx, dy, w.x1, w.y1, w.x2, w.y2);
+        segs.forEach(([x1, y1, x2, y2]) => {
+            const t = raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2);
             if (t !== null && t < minT) minT = t;
         });
         points.push({ x: ox + dx * minT, y: oy + dy * minT, angle });
     });
-
     points.sort((a, b) => a.angle - b.angle);
     return points;
 }
 
-// ─── Wall collision detection ─────────────────────────────────────────────────
-function segmentsIntersect(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) {
-    const d1x = ax2 - ax1, d1y = ay2 - ay1;
-    const d2x = bx2 - bx1, d2y = by2 - by1;
-    const cross = d1x * d2y - d1y * d2x;
-    if (Math.abs(cross) < 1e-10) return false;
-    const t = ((bx1 - ax1) * d2y - (by1 - ay1) * d2x) / cross;
-    const u = ((bx1 - ax1) * d1y - (by1 - ay1) * d1x) / cross;
-    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
-}
-
-function wallBlocksRect(wall, rx, ry, rw, rh) {
-    const { x1, y1, x2, y2 } = wall;
-    // Point inside rect
-    const inRect = (px, py) => px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
-    if (inRect(x1, y1) || inRect(x2, y2)) return true;
-    // Wall crosses any rect edge
-    return segmentsIntersect(x1, y1, x2, y2, rx,      ry,      rx + rw, ry)
-        || segmentsIntersect(x1, y1, x2, y2, rx + rw, ry,      rx + rw, ry + rh)
-        || segmentsIntersect(x1, y1, x2, y2, rx + rw, ry + rh, rx,      ry + rh)
-        || segmentsIntersect(x1, y1, x2, y2, rx,      ry + rh, rx,      ry);
+// ─── Wall collision (rect vs rect) ───────────────────────────────────────────
+function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 
 // ─── SplashScreen ─────────────────────────────────────────────────────────────
@@ -389,24 +379,21 @@ const GameTable = () => {
         if (!wallMode || e.button !== 0) return;
         const { x, y } = toCanvasCoords(e.clientX, e.clientY);
         wallStartRef.current = { x, y };
-        setWallDrawing({ x1: x, y1: y, x2: x, y2: y });
+        setWallDrawing({ x, y, w: 0, h: 0 });
     };
 
     const onWallMouseMove = (e) => {
         if (!wallMode || !wallStartRef.current) return;
         const { x, y } = toCanvasCoords(e.clientX, e.clientY);
-        setWallDrawing({ x1: wallStartRef.current.x, y1: wallStartRef.current.y, x2: x, y2: y });
+        const sx = wallStartRef.current.x, sy = wallStartRef.current.y;
+        setWallDrawing({ x: Math.min(sx, x), y: Math.min(sy, y), w: Math.abs(x - sx), h: Math.abs(y - sy) });
     };
 
     const onWallMouseUp = () => {
         if (!wallMode || !wallStartRef.current) return;
-        const start = wallStartRef.current;
         wallStartRef.current = null;
-        if (wallDrawing) {
-            const dx = wallDrawing.x2 - wallDrawing.x1, dy = wallDrawing.y2 - wallDrawing.y1;
-            if (Math.sqrt(dx * dx + dy * dy) > 5) {
-                handleUpdateWalls([...walls, wallDrawing]);
-            }
+        if (wallDrawing && wallDrawing.w > 5 && wallDrawing.h > 5) {
+            handleUpdateWalls([...walls, wallDrawing]);
         }
         setWallDrawing(null);
     };
@@ -521,21 +508,21 @@ const GameTable = () => {
             ctx.restore();
         }
 
-        // Phase 3: draw wall lines (master only)
+        // Phase 3: draw wall rects for master (players see nothing — walls are invisible)
         if (isMaster && hasWalls) {
             ctx.save();
             ctx.globalCompositeOperation = 'source-over';
-            ctx.strokeStyle = 'rgba(220, 90, 40, 0.9)';
-            ctx.lineWidth = 3;
-            ctx.lineCap = 'round';
-            const drawLine = (w) => {
-                ctx.beginPath();
-                ctx.moveTo(w.x1 * zoom + camX, w.y1 * zoom + camY);
-                ctx.lineTo(w.x2 * zoom + camX, w.y2 * zoom + camY);
-                ctx.stroke();
+            ctx.fillStyle   = 'rgba(110, 25, 10, 0.50)';
+            ctx.strokeStyle = 'rgba(220, 80, 40, 0.95)';
+            ctx.lineWidth   = 2;
+            const drawWall = (w) => {
+                const wx = w.x * zoom + camX, wy = w.y * zoom + camY;
+                const ww = w.w * zoom,         wh = w.h * zoom;
+                ctx.fillRect(wx, wy, ww, wh);
+                ctx.strokeRect(wx, wy, ww, wh);
             };
-            walls.forEach(drawLine);
-            if (wallDrawing) drawLine(wallDrawing);
+            walls.forEach(drawWall);
+            if (wallDrawing) drawWall(wallDrawing);
             ctx.restore();
         }
     }, [fogZones, fogDrawing, walls, wallDrawing, camera, objects, isMaster]);
@@ -718,7 +705,7 @@ const GameTable = () => {
                 if (!token || token.type !== 'token' || walls.length === 0) {
                     return prev.map(o => o.id === dragging.id ? { ...o, ...pos } : o);
                 }
-                const blocked = (nx, ny) => walls.some(w => wallBlocksRect(w, nx, ny, token.w, token.h));
+                const blocked = (nx, ny) => walls.some(w => rectsOverlap(nx, ny, token.w, token.h, w.x, w.y, w.w, w.h));
                 let fx = token.x, fy = token.y;
                 if (!blocked(pos.x, pos.y))       { fx = pos.x; fy = pos.y; }
                 else if (!blocked(pos.x, token.y)) { fx = pos.x; }
