@@ -360,7 +360,7 @@ const GameTable = () => {
 
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = isMaster ? 'rgba(20,10,0,0.55)' : 'rgba(0,0,0,0.92)';
+        ctx.fillStyle = isMaster ? 'rgba(20,10,0,0.28)' : 'rgba(0,0,0,0.92)';
         allZones.forEach(({ x, y, w: zw, h: zh }) => {
             ctx.fillRect(x * camera.zoom + camera.x, y * camera.zoom + camera.y, zw * camera.zoom, zh * camera.zoom);
         });
@@ -480,9 +480,31 @@ const GameTable = () => {
     };
 
     // ── Viewport handlers (pan + drag/resize compose here) ───────────────────
-    const onViewportMouseDown = (e) => { if (fogMode) { onFogMouseDown(e); return; } onPanStart(e); };
-    const onViewportMouseMove = (e) => { if (fogMode) { onFogMouseMove(e); return; } onPanMove(e); onMouseMove(e); };
-    const onViewportMouseUp   = (e) => { if (fogMode) { onFogMouseUp(); return; } onPanEnd(e); onMouseUp(); };
+    const onViewportMouseDown = (e) => {
+        if (fogMode) {
+            // In fog mode: drag token/image if clicked on one, else draw fog
+            const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+            if (!getObjectAt(x, y)) onFogMouseDown(e);
+            return;
+        }
+        onPanStart(e);
+    };
+    const onViewportMouseMove = (e) => {
+        if (fogMode) {
+            if (dragging || resizing) { onMouseMove(e); } else { onFogMouseMove(e); }
+            return;
+        }
+        onPanMove(e);
+        onMouseMove(e);
+    };
+    const onViewportMouseUp = (e) => {
+        if (fogMode) {
+            if (dragging || resizing) { onPanEnd(e); onMouseUp(); } else { onFogMouseUp(); }
+            return;
+        }
+        onPanEnd(e);
+        onMouseUp();
+    };
 
     // ── Drag / Resize ─────────────────────────────────────────────────────────
     const getObjectAt = (x, y) => {
@@ -643,19 +665,8 @@ const GameTable = () => {
                                 {/* Layer 2 — grid */}
                                 <GridOverlay camera={camera} grid={grid} viewportRef={viewportRef} zIndex={2} />
 
-                                {/* Layer 3 — fog canvas */}
-                                <canvas
-                                    ref={fogCanvasRef}
-                                    style={{
-                                        position: 'absolute', top: 0, left: 0,
-                                        width: '100%', height: '100%', zIndex: 3,
-                                        pointerEvents: 'none',
-                                        cursor: fogMode ? 'crosshair' : 'default',
-                                    }}
-                                />
-
-                                {/* Layer 4 — tokens */}
-                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 4, backgroundColor: 'transparent', cursor: fogMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={fogMode ? undefined : onMouseDown}>
+                                {/* Layer 3 — tokens */}
+                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: fogMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={onMouseDown}>
                                     {objects.map((obj) => {
                                         const hpPct = (obj.type === 'token' && obj.hp_max)
                                             ? Math.max(0, obj.hp_current / obj.hp_max) : null;
@@ -700,8 +711,19 @@ const GameTable = () => {
                                     })}
                                 </div>
 
+                                {/* Layer 4 — fog canvas (above tokens so fog hides them; vision circles cut through) */}
+                                <canvas
+                                    ref={fogCanvasRef}
+                                    style={{
+                                        position: 'absolute', top: 0, left: 0,
+                                        width: '100%', height: '100%', zIndex: 4,
+                                        pointerEvents: 'none',
+                                        cursor: fogMode ? 'crosshair' : 'default',
+                                    }}
+                                />
+
                                 {/* Layer 5 — click targets for images */}
-                                <div style={{ ...transformStyle, zIndex: 5, pointerEvents: fogMode ? 'none' : undefined }}>
+                                <div style={{ ...transformStyle, zIndex: 5, pointerEvents: 'none' }}>
                                     {objects.filter(o => o.type === 'image').map((obj) => (
                                         <div key={obj.id} onMouseDown={onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: 'grab', pointerEvents: 'auto' }}>
                                             {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}

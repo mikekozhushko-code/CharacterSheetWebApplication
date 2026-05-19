@@ -51,10 +51,28 @@ class TableConsumer(AsyncWebsocketConsumer):
     # ── Існуючі handlers ──────────────────────────────────────────────────────
 
     async def handle_move_token(self, payload):
+        await self.persist_token_move(payload.get('id'), payload.get('x'), payload.get('y'))
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
             'message': {'type': 'move_token', 'payload': payload}
         })
+
+    @database_sync_to_async
+    def persist_token_move(self, token_id, x, y):
+        try:
+            session = GameSession.objects.select_related('active_scene').get(code=self.session_code)
+            scene = session.active_scene
+            if not scene:
+                return
+            tokens = list(scene.tokens)
+            for token in tokens:
+                if token.get('id') == token_id:
+                    token['x'] = x
+                    token['y'] = y
+                    break
+            Scene.objects.filter(id=scene.id).update(tokens=tokens)
+        except GameSession.DoesNotExist:
+            pass
 
     async def handle_add_image(self, payload):
         await self.save_tokens(payload.get('scene_id'), payload.get('tokens', []))
