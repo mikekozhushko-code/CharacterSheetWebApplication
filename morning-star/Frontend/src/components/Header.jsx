@@ -27,7 +27,7 @@ const Header = ({ isAuthPage = false, btnText = "signUp", btnLink = "/registrati
 
             <div className="main-header">
                 
-                <Link to="/main" className="logo-link">
+                <Link to="/home" className="logo-link">
                     <img
                         className={isAuthPage ? "logo logo-auth" : "logo"}
                         src="/assets/icons/logo.svg"

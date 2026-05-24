@@ -46,7 +46,7 @@ function App() {
               <Route path="/wardrobe"    element={<PrivateRoute><Wardrobe_c /></PrivateRoute>} />
               <Route path="/news"        element={<PrivateRoute><News /></PrivateRoute>} />
               <Route path="/about"       element={<PrivateRoute><About /></PrivateRoute>} />
-              <Route path="/main"        element={<PrivateRoute><Main /></PrivateRoute>} />
+              <Route path="/home"        element={<PrivateRoute><Main /></PrivateRoute>} />
 
               <Route path="/table"       element={<PrivateRoute><GameLobby /></PrivateRoute>} />
               <Route path="/table/:code" element={<PrivateRoute><GameTable /></PrivateRoute>} />
