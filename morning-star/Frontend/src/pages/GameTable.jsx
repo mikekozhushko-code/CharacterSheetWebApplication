@@ -7,9 +7,23 @@ import { useCamera, ZOOM_MIN, ZOOM_MAX, clamp } from '../hooks/useCamera.js';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
 const rollDice      = (sides) => Math.floor(Math.random() * sides) + 1;
-const GRID_DEFAULTS = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
 
-// ─── 2D Visibility (shadow casting) — works with wall rectangles ──────────────
+function extractVideoId(url) {
+    const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+}
+
+async function fetchYouTubeTitle(videoId) {
+    try {
+        const res  = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
+        const data = await res.json();
+        return data.title || videoId;
+    } catch { return videoId; }
+}
+const GRID_DEFAULTS  = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
+const WALL_SNAP_PX   = 16; // snap radius (canvas px) for closing a polygon
+
+// ─── 2D Visibility (shadow casting) — works with polyline walls ───────────────
 function raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
     const wx = x2 - x1, wy = y2 - y1;
     const denom = dx * wy - dy * wx;
@@ -21,22 +35,21 @@ function raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
     return t;
 }
 
-// Each wall rect contributes 4 edge segments for ray casting
-function rectEdges(r) {
-    return [
-        [r.x,       r.y,       r.x + r.w, r.y      ],
-        [r.x + r.w, r.y,       r.x + r.w, r.y + r.h],
-        [r.x + r.w, r.y + r.h, r.x,       r.y + r.h],
-        [r.x,       r.y + r.h, r.x,       r.y      ],
-    ];
+function wallToSegments(wall) {
+    const result = [];
+    for (let i = 0; i < wall.pts.length - 1; i++) {
+        const a = wall.pts[i], b = wall.pts[i + 1];
+        result.push([a.x, a.y, b.x, b.y]);
+    }
+    return result;
 }
 
-function computeVisibilityPolygon(ox, oy, radius, wallRects) {
-    const segs = wallRects.flatMap(rectEdges);
+function computeVisibilityPolygon(ox, oy, radius, polyWalls) {
+    const segs = polyWalls.flatMap(wallToSegments);
     const angles = [];
-    wallRects.forEach(r => {
-        [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].forEach(([cx, cy]) => {
-            const a = Math.atan2(cy - oy, cx - ox);
+    polyWalls.forEach(w => {
+        w.pts.forEach(({ x, y }) => {
+            const a = Math.atan2(y - oy, x - ox);
             angles.push(a - 0.0001, a, a + 0.0001);
         });
     });
@@ -56,9 +69,78 @@ function computeVisibilityPolygon(ox, oy, radius, wallRects) {
     return points;
 }
 
-// ─── Wall collision (rect vs rect) ───────────────────────────────────────────
-function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
-    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+// ─── Wall collision (segment vs AABB + point-in-polygon) ─────────────────────
+function segmentCrossesRect(ax, ay, bx, by, rx, ry, rw, rh) {
+    if (Math.max(ax, bx) < rx || Math.min(ax, bx) > rx + rw) return false;
+    if (Math.max(ay, by) < ry || Math.min(ay, by) > ry + rh) return false;
+    const inside = (px, py) => px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
+    if (inside(ax, ay) || inside(bx, by)) return true;
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1e-10) return false;
+    const ndx = dx / len, ndy = dy / len;
+    const edge = (ex1, ey1, ex2, ey2) => {
+        const t = raySegmentIntersect(ax, ay, ndx, ndy, ex1, ey1, ex2, ey2);
+        return t !== null && t <= len;
+    };
+    return edge(rx, ry, rx + rw, ry) || edge(rx + rw, ry, rx + rw, ry + rh) ||
+           edge(rx + rw, ry + rh, rx, ry + rh) || edge(rx, ry + rh, rx, ry);
+}
+
+// Ray casting: true if point (px,py) is inside polygon defined by pts array
+function pointInPolygon(px, py, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x, yi = pts[i].y;
+        const xj = pts[j].x, yj = pts[j].y;
+        if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// A wall is a closed polygon if its first and last points are the same (within 2px)
+function isClosedWall(wall) {
+    if (wall.pts.length < 3) return false;
+    const first = wall.pts[0], last = wall.pts[wall.pts.length - 1];
+    const dx = first.x - last.x, dy = first.y - last.y;
+    return Math.sqrt(dx * dx + dy * dy) < 2;
+}
+
+function wallBlocksRect(wall, rx, ry, rw, rh) {
+    // Existing check: any wall segment crosses the token AABB
+    for (let i = 0; i < wall.pts.length - 1; i++) {
+        const a = wall.pts[i], b = wall.pts[i + 1];
+        if (segmentCrossesRect(a.x, a.y, b.x, b.y, rx, ry, rw, rh)) return true;
+    }
+    // For closed polygons: block if any corner or center of the token is inside
+    if (isClosedWall(wall)) {
+        const checks = [
+            [rx,            ry           ],
+            [rx + rw,       ry           ],
+            [rx + rw,       ry + rh      ],
+            [rx,            ry + rh      ],
+            [rx + rw / 2,   ry + rh / 2  ],
+        ];
+        if (checks.some(([px, py]) => pointInPolygon(px, py, wall.pts))) return true;
+    }
+    return false;
+}
+
+// Convert legacy rect wall {x,y,w,h} to polyline format {id, pts}
+function normalizeWall(w) {
+    if (w.pts) return w;
+    return {
+        id: w.id || String(Math.random()),
+        pts: [
+            { x: w.x,       y: w.y       },
+            { x: w.x + w.w, y: w.y       },
+            { x: w.x + w.w, y: w.y + w.h },
+            { x: w.x,       y: w.y + w.h },
+            { x: w.x,       y: w.y       },
+        ],
+    };
 }
 
 // ─── SplashScreen ─────────────────────────────────────────────────────────────
@@ -210,10 +292,10 @@ const GameTable = () => {
     const [fogMode,       setFogMode]       = useState(false);
     const [fogDrawing,    setFogDrawing]    = useState(null);
 
-    const [walls,         setWalls]         = useState([]);
-    const [wallMode,      setWallMode]      = useState(false);
-    const [wallDrawing,   setWallDrawing]   = useState(null);
-    const wallStartRef = useRef(null);
+    const [walls,       setWalls]       = useState([]);
+    const [wallMode,    setWallMode]    = useState(false);
+    const [wallPts,     setWallPts]     = useState([]);
+    const [wallPreview, setWallPreview] = useState(null);
 
     const [initiativeList,    setInitiativeList]    = useState([]);
     const [initiativeTurnId,  setInitiativeTurnId]  = useState(null);
@@ -222,11 +304,98 @@ const GameTable = () => {
     const [showInitForm,      setShowInitForm]      = useState(false);
     const [newEntryName,      setNewEntryName]      = useState('');
     const [newEntryInit,      setNewEntryInit]      = useState('');
+    const [editingInitName,   setEditingInitName]   = useState(null); // { id, value }
+
+    const [music,    setMusic]    = useState({ tracks: [], current_id: null, is_playing: false });
+    const [musicUrl, setMusicUrl] = useState('');
+    const [volume,   setVolume]   = useState(() => Number(localStorage.getItem('music_volume') ?? 70));
+    const ytPlayerRef = useRef(null);
+    const ytDivRef    = useRef(null);
+    const ytReadyRef  = useRef(false);
+    const pendingRef  = useRef(null); // { video_id, play } — queued while player loads
 
     const fogCanvasRef   = useRef(null);
     const fogStartRef    = useRef(null);
     const activeSceneIdRef = useRef(activeSceneId);
     useEffect(() => { activeSceneIdRef.current = activeSceneId; }, [activeSceneId]);
+
+    // ── YouTube IFrame API setup ───────────────────────────────────────────────
+    useEffect(() => {
+        if (!session) return;
+        let destroyed = false;
+
+        const initPlayer = () => {
+            if (destroyed || !ytDivRef.current) return;
+            // Create an inner div for YouTube to replace with <iframe>.
+            // The outer wrapper (ytDivRef) stays in the DOM so React can
+            // unmount it cleanly without a removeChild error.
+            const inner = document.createElement('div');
+            ytDivRef.current.appendChild(inner);
+            ytPlayerRef.current = new window.YT.Player(inner, {
+                height: '1', width: '1',
+                playerVars: { autoplay: 1, controls: 0 },
+                events: {
+                    onReady: (e) => {
+                        if (destroyed) { e.target.destroy(); return; }
+                        ytReadyRef.current = true;
+                        e.target.setVolume(Number(localStorage.getItem('music_volume') ?? 70));
+                        if (pendingRef.current) {
+                            e.target.loadVideoById(pendingRef.current.video_id);
+                            if (!pendingRef.current.play) e.target.pauseVideo();
+                            pendingRef.current = null;
+                        }
+                    },
+                    onStateChange: (e) => {
+                        if (e.data === window.YT.PlayerState.ENDED) e.target.playVideo();
+                    },
+                },
+            });
+        };
+
+        if (window.YT && window.YT.Player) { initPlayer(); }
+        else {
+            window.onYouTubeIframeAPIReady = initPlayer;
+            if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+                const tag = document.createElement('script');
+                tag.src = 'https://www.youtube.com/iframe_api';
+                document.head.appendChild(tag);
+            }
+        }
+        return () => {
+            destroyed = true;
+            ytPlayerRef.current?.destroy?.();
+            ytPlayerRef.current = null;
+            ytReadyRef.current  = false;
+            // Prevent stale callback firing after unmount
+            if (window.onYouTubeIframeAPIReady === initPlayer) {
+                window.onYouTubeIframeAPIReady = null;
+            }
+        };
+    }, [!!session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // ── React to music state changes ──────────────────────────────────────────
+    useEffect(() => {
+        const track  = music.tracks.find(t => t.id === music.current_id);
+        const player = ytPlayerRef.current;
+        if (!track) { player?.stopVideo?.(); return; }
+        if (!ytReadyRef.current) {
+            pendingRef.current = { video_id: track.video_id, play: music.is_playing };
+            return;
+        }
+        if (music.is_playing) {
+            const current = player?.getVideoData?.()?.video_id;
+            if (current !== track.video_id) player?.loadVideoById?.(track.video_id);
+            else player?.playVideo?.();
+        } else {
+            player?.pauseVideo?.();
+        }
+    }, [music.current_id, music.is_playing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // ── Sync volume to YouTube player ─────────────────────────────────────────
+    useEffect(() => {
+        ytPlayerRef.current?.setVolume?.(volume);
+        localStorage.setItem('music_volume', String(volume));
+    }, [volume]);
 
 
     // ── WS handler ────────────────────────────────────────────────────────────
@@ -239,7 +408,7 @@ const GameTable = () => {
                 setObjects(data.payload.tokens || []);
                 setSessionPlayers(data.payload.players || []);
                 setFogZones(data.payload.fog_zones || []);
-                setWalls(data.payload.walls || []);
+                setWalls((data.payload.walls || []).map(normalizeWall));
                 if (data.payload.grid) setGrid(data.payload.grid);
                 if (data.payload.initiative) {
                     const init = data.payload.initiative;
@@ -248,6 +417,7 @@ const GameTable = () => {
                     setInitiativeRound(init.round ?? 1);
                     setInitiativeVisible(init.visible ?? false);
                 }
+                if (data.payload.music) setMusic(m => ({ ...m, ...data.payload.music, tracks: data.payload.music.tracks ?? m.tracks ?? [] }));
                 break;
             case 'move_token':
                 setObjects((prev) => prev.map((o) =>
@@ -268,7 +438,7 @@ const GameTable = () => {
                 setActiveSceneId(data.payload.scene_id);
                 setIsVisible(false);
                 setFogZones(data.payload.fog_zones || []);
-                setWalls(data.payload.walls || []);
+                setWalls((data.payload.walls || []).map(normalizeWall));
                 if (data.payload.grid) setGrid(data.payload.grid);
                 setScenes((prev) => {
                     const scene = prev.find((s) => s.id === data.payload.scene_id);
@@ -295,7 +465,7 @@ const GameTable = () => {
                 setFogZones(data.payload.fog_zones || []);
                 break;
             case 'update_walls':
-                setWalls(data.payload.walls || []);
+                setWalls((data.payload.walls || []).map(normalizeWall));
                 break;
             case 'update_initiative':
                 setInitiativeList(data.payload.list || []);
@@ -317,6 +487,9 @@ const GameTable = () => {
                         ? { ...p, hp_current: data.payload.hp_current, hp_max: data.payload.hp_max }
                         : p
                 ));
+                break;
+            case 'music_update':
+                setMusic(prev => ({ ...prev, ...data.payload, tracks: data.payload.tracks ?? prev.tracks ?? [] }));
                 break;
             default: break;
         }
@@ -364,12 +537,49 @@ const GameTable = () => {
         return { x: Math.round(x / s) * s, y: Math.round(y / s) * s };
     }, [grid.snap, grid.size]);
 
-    const MAX_UPLOAD_MB = 8;
+    const compressImage = (file) => new Promise((resolve, reject) => {
+        const MAX_DIM   = 4096;
+        const TARGET_MB = 4;
+        const isJpeg    = /jpe?g$/i.test(file.name);
+        const outType   = isJpeg ? 'image/jpeg' : 'image/webp';
+        const outExt    = isJpeg ? '.jpg' : '.webp';
+
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            let w = img.naturalWidth, h = img.naturalHeight;
+            if (w > MAX_DIM || h > MAX_DIM) {
+                const scale = Math.min(MAX_DIM / w, MAX_DIM / h);
+                w = Math.round(w * scale);
+                h = Math.round(h * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+            const tryQuality = (q) => {
+                canvas.toBlob(blob => {
+                    if (!blob) { reject(new Error('Стиснення не вдалось')); return; }
+                    if (blob.size <= TARGET_MB * 1024 * 1024 || q <= 0.3) {
+                        const name = file.name.replace(/\.[^.]+$/, outExt);
+                        resolve(new File([blob], name, { type: outType }));
+                    } else {
+                        tryQuality(+(q - 0.15).toFixed(2));
+                    }
+                }, outType, q);
+            };
+            tryQuality(0.85);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Не вдалось прочитати зображення')); };
+        img.src = url;
+    });
+
     const uploadFile = async (file) => {
-        if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
-            throw new Error(`Файл завеликий (максимум ${MAX_UPLOAD_MB} МБ)`);
+        const compressed = await compressImage(file);
         const fd = new FormData();
-        fd.append('image', file);
+        fd.append('image', compressed);
         const res = await authApi.post('/table/upload/', fd);
         return res.data.url;
     };
@@ -408,7 +618,7 @@ const GameTable = () => {
                 newList.push({
                     id: String(o.id),
                     name: o.label || 'Токен',
-                    initiative: 0,
+                    initiative: rollDice(20),
                     hp_current: o.hp_current ?? null,
                     hp_max: o.hp_max ?? null,
                     character_id: o.character_id ?? null,
@@ -472,28 +682,121 @@ const GameTable = () => {
         sendInitiative([], null, 1, initiativeVisible);
     };
 
-    const onWallMouseDown = (e) => {
+    const handleRenameInitEntry = (id, name) => {
+        const newList = initiativeList.map(e => e.id === id ? { ...e, name } : e);
+        setInitiativeList(newList);
+        sendInitiative(newList, initiativeTurnId, initiativeRound, initiativeVisible);
+        setEditingInitName(null);
+    };
+
+    // ── Music handlers ────────────────────────────────────────────────────────
+    const sendMusic = useCallback((data) => {
+        wsSend('update_music', data);
+    }, [wsSend]);
+
+    const handleAddTrack = async () => {
+        const videoId = extractVideoId(musicUrl.trim());
+        if (!videoId) return;
+        setMusicUrl('');
+        const title    = await fetchYouTubeTitle(videoId);
+        const newTrack = { id: String(Date.now()), title, video_id: videoId };
+        const updated  = { ...music, tracks: [...music.tracks, newTrack] };
+        setMusic(updated);
+        sendMusic(updated);
+    };
+
+    const handlePlayTrack = (trackId) => {
+        const updated = { ...music, current_id: trackId, is_playing: true };
+        setMusic(updated);
+        sendMusic(updated);
+    };
+
+    const handleDeleteTrack = (trackId) => {
+        const tracks     = music.tracks.filter(t => t.id !== trackId);
+        const current_id = music.current_id === trackId ? null : music.current_id;
+        const updated    = { ...music, tracks, current_id, is_playing: current_id ? music.is_playing : false };
+        setMusic(updated);
+        sendMusic(updated);
+    };
+
+    const handleTogglePlay = () => {
+        if (!music.current_id) return;
+        const updated = { ...music, is_playing: !music.is_playing };
+        setMusic(updated);
+        sendMusic(updated);
+    };
+
+    const handleStopMusic = () => {
+        const updated = { ...music, current_id: null, is_playing: false };
+        setMusic(updated);
+        sendMusic(updated);
+    };
+
+    const onWallClick = (e) => {
         if (!wallMode || e.button !== 0) return;
+        e.stopPropagation();
         const { x, y } = toCanvasCoords(e.clientX, e.clientY);
-        wallStartRef.current = { x, y };
-        setWallDrawing({ x, y, w: 0, h: 0 });
+        // Snap-to-close: clicking near the first point closes the polygon immediately
+        if (wallPts.length >= 3) {
+            const first = wallPts[0];
+            const dist  = Math.hypot(x - first.x, y - first.y);
+            if (dist <= WALL_SNAP_PX / camera.zoom) {
+                const pts = [...wallPts, { ...first }];
+                handleUpdateWalls([...walls, { id: String(Date.now()), pts }]);
+                setWallPts([]);
+                setWallPreview(null);
+                return;
+            }
+        }
+        setWallPts(prev => [...prev, { x, y }]);
+    };
+
+    const onWallRightClick = (e) => {
+        if (!wallMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (wallPts.length >= 2) {
+            // Auto-close polygon: append first point so pointInPolygon works correctly
+            const pts = wallPts.length >= 3
+                ? [...wallPts, { ...wallPts[0] }]
+                : wallPts;
+            handleUpdateWalls([...walls, { id: String(Date.now()), pts }]);
+        }
+        setWallPts([]);
+        setWallPreview(null);
     };
 
     const onWallMouseMove = (e) => {
-        if (!wallMode || !wallStartRef.current) return;
+        if (!wallMode) return;
         const { x, y } = toCanvasCoords(e.clientX, e.clientY);
-        const sx = wallStartRef.current.x, sy = wallStartRef.current.y;
-        setWallDrawing({ x: Math.min(sx, x), y: Math.min(sy, y), w: Math.abs(x - sx), h: Math.abs(y - sy) });
+        // Snap preview to first point when close enough to close the polygon
+        if (wallPts.length >= 3) {
+            const first = wallPts[0];
+            const dist  = Math.hypot(x - first.x, y - first.y);
+            if (dist <= WALL_SNAP_PX / camera.zoom) {
+                setWallPreview({ x: first.x, y: first.y, snapping: true });
+                return;
+            }
+        }
+        setWallPreview({ x, y });
     };
 
-    const onWallMouseUp = () => {
-        if (!wallMode || !wallStartRef.current) return;
-        wallStartRef.current = null;
-        if (wallDrawing && wallDrawing.w > 5 && wallDrawing.h > 5) {
-            handleUpdateWalls([...walls, wallDrawing]);
-        }
-        setWallDrawing(null);
-    };
+    // Clear in-progress wall when exiting wall mode
+    useEffect(() => {
+        if (!wallMode) { setWallPts([]); setWallPreview(null); }
+    }, [wallMode]);
+
+    // Escape = cancel, Backspace = undo last point
+    useEffect(() => {
+        if (!wallMode) return;
+        const onKey = (e) => {
+            if (e.key === 'Escape') { setWallPts([]); setWallPreview(null); }
+            if ((e.key === 'Backspace' || e.key === 'Delete') && wallPts.length > 0)
+                setWallPts(prev => prev.slice(0, -1));
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [wallMode, wallPts.length]);
 
     const handleUpdateTokenVision = (tokenId, vision) => {
         setObjects((prev) => {
@@ -547,7 +850,7 @@ const GameTable = () => {
 
         const { zoom, x: camX, y: camY } = camera;
         const allZones = fogDrawing ? [...fogZones, fogDrawing] : fogZones;
-        const hasWalls = walls.length > 0 || wallDrawing;
+        const hasWalls = walls.length > 0 || wallPts.length > 0;
 
         if (allZones.length === 0 && !hasWalls) return;
 
@@ -605,24 +908,52 @@ const GameTable = () => {
             ctx.restore();
         }
 
-        // Phase 3: draw wall rects for master (players see nothing — walls are invisible)
+        // Phase 3: draw polyline walls for master (players see nothing)
         if (isMaster && hasWalls) {
             ctx.save();
             ctx.globalCompositeOperation = 'source-over';
-            ctx.fillStyle   = 'rgba(110, 25, 10, 0.50)';
             ctx.strokeStyle = 'rgba(220, 80, 40, 0.95)';
-            ctx.lineWidth   = 2;
-            const drawWall = (w) => {
-                const wx = w.x * zoom + camX, wy = w.y * zoom + camY;
-                const ww = w.w * zoom,         wh = w.h * zoom;
-                ctx.fillRect(wx, wy, ww, wh);
-                ctx.strokeRect(wx, wy, ww, wh);
+            ctx.lineWidth   = 3;
+            ctx.lineCap     = 'round';
+            ctx.lineJoin    = 'round';
+
+            const drawPolyline = (pts, preview) => {
+                if (pts.length === 0) return;
+                ctx.beginPath();
+                pts.forEach(({ x, y }, i) => {
+                    const sx = x * zoom + camX, sy = y * zoom + camY;
+                    i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+                });
+                if (preview) ctx.lineTo(preview.x * zoom + camX, preview.y * zoom + camY);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(110, 25, 10, 0.50)';
+                ctx.fill();
+                ctx.stroke();
+                // snap-to-close indicator: green circle on first point when snapping
+                if (preview?.snapping && pts.length > 0) {
+                    const fx = pts[0].x * zoom + camX, fy = pts[0].y * zoom + camY;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 10, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#44ff88';
+                    ctx.lineWidth   = 2.5;
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(220, 80, 40, 0.95)';
+                    ctx.lineWidth   = 3;
+                }
+                // vertex dots
+                ctx.fillStyle = 'rgba(220, 80, 40, 0.95)';
+                pts.forEach(({ x, y }) => {
+                    ctx.beginPath();
+                    ctx.arc(x * zoom + camX, y * zoom + camY, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
             };
-            walls.forEach(drawWall);
-            if (wallDrawing) drawWall(wallDrawing);
+
+            walls.forEach(w => drawPolyline(w.pts));
+            if (wallPts.length > 0) drawPolyline(wallPts, wallPreview);
             ctx.restore();
         }
-    }, [fogZones, fogDrawing, walls, wallDrawing, camera, objects, isMaster]);
+    }, [fogZones, fogDrawing, walls, wallPts, wallPreview, camera, objects, isMaster]);
 
     // ── Scene actions ─────────────────────────────────────────────────────────
     const handleAddScene = () => wsSend('add_scene', { name: `Сцена ${scenes.length + 1}` });
@@ -720,10 +1051,7 @@ const GameTable = () => {
 
     // ── Viewport handlers (pan + drag/resize compose here) ───────────────────
     const onViewportMouseDown = (e) => {
-        if (wallMode) {
-            onWallMouseDown(e);
-            return;
-        }
+        if (wallMode) return; // handled by onClick / onContextMenu
         if (fogMode) {
             const { x, y } = toCanvasCoords(e.clientX, e.clientY);
             if (!getObjectAt(x, y)) onFogMouseDown(e);
@@ -744,10 +1072,7 @@ const GameTable = () => {
         onMouseMove(e);
     };
     const onViewportMouseUp = (e) => {
-        if (wallMode) {
-            onWallMouseUp();
-            return;
-        }
+        if (wallMode) return;
         if (fogMode) {
             if (dragging || resizing) { onPanEnd(e); onMouseUp(); } else { onFogMouseUp(); }
             return;
@@ -802,7 +1127,7 @@ const GameTable = () => {
                 if (!token || token.type !== 'token' || walls.length === 0) {
                     return prev.map(o => o.id === dragging.id ? { ...o, ...pos } : o);
                 }
-                const blocked = (nx, ny) => walls.some(w => rectsOverlap(nx, ny, token.w, token.h, w.x, w.y, w.w, w.h));
+                const blocked = (nx, ny) => walls.some(w => wallBlocksRect(w, nx, ny, token.w, token.h));
                 let fx = token.x, fy = token.y;
                 if (!blocked(pos.x, pos.y))       { fx = pos.x; fy = pos.y; }
                 else if (!blocked(pos.x, token.y)) { fx = pos.x; }
@@ -833,6 +1158,7 @@ const GameTable = () => {
     const transformStyle = { position: 'absolute', width: '100%', height: '100%', transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`, transformOrigin: '0 0', userSelect: 'none' };
 
     return (
+        <>
         <div style={wrapperStyle}>
             {/* ── Top bar ── */}
             <div style={topBarStyle}>
@@ -908,7 +1234,9 @@ const GameTable = () => {
                                 onMouseDown={onViewportMouseDown}
                                 onMouseMove={onViewportMouseMove}
                                 onMouseUp={onViewportMouseUp}
-                                onMouseLeave={() => { isPanning.current = false; onMouseUp(); }}
+                                onMouseLeave={() => { isPanning.current = false; onMouseUp(); if (wallMode) setWallPreview(null); }}
+                                onClick={wallMode ? onWallClick : undefined}
+                                onContextMenu={wallMode ? onWallRightClick : undefined}
                             >
                                 {/* Layer 1 — background images */}
                                 <div style={{ ...transformStyle, zIndex: 1, pointerEvents: 'none' }}>
@@ -935,6 +1263,8 @@ const GameTable = () => {
                                         const hpColor = hpPct === null ? null
                                             : hpPct > 0.5 ? '#4caf50'
                                             : hpPct > 0.25 ? '#ff9800' : '#f44336';
+                                        const activeInitTokenId = initiativeList.find(e => e.id === initiativeTurnId)?.token_id ?? null;
+                                        const isActiveTurn = obj.type === 'token' && activeInitTokenId !== null && obj.id === activeInitTokenId;
                                         return (
                                             <div key={obj.id} style={{
                                                 position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
@@ -944,10 +1274,11 @@ const GameTable = () => {
                                                 {/* The visual circle / rect */}
                                                 <div style={{
                                                     width: '100%', height: '100%',
-                                                    border: selectedId === obj.id ? '2px solid #ffc400' : '1px solid rgba(58,46,30,0)',
+                                                    border: selectedId === obj.id ? '2px solid #ffc400' : isActiveTurn ? '2px solid #00e5ff' : '1px solid rgba(58,46,30,0)',
                                                     borderRadius: obj.type === 'token' ? '50%' : '4px',
                                                     overflow: 'hidden',
                                                     backgroundColor: obj.type === 'token' ? '#2a1f00' : 'transparent',
+                                                    boxShadow: isActiveTurn ? '0 0 10px 3px rgba(0,229,255,0.55)' : undefined,
                                                 }}>
                                                     {obj.type === 'token' && obj.src && (
                                                         <img src={obj.src} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />
@@ -1036,8 +1367,13 @@ const GameTable = () => {
                                     <button
                                         style={{ ...toolBtnStyle, color: wallMode ? '#ff6b35' : '#e0d6c8', borderColor: wallMode ? '#ff6b35' : '#3a2e1e', backgroundColor: wallMode ? '#200f00' : 'transparent' }}
                                         onClick={() => { setWallMode(p => !p); setFogMode(false); }}
-                                        title="Намалювати стіну (клік+тягни)"
+                                        title="ЛКМ — точка · ПКМ — завершити · Esc — скасувати · Backspace — відмінити"
                                     >🧱 Walls</button>
+                                    {wallMode && wallPts.length > 0 && (
+                                        <span style={{ fontSize: '11px', color: '#ff6b35', whiteSpace: 'nowrap' }}>
+                                            {wallPts.length} pts · ПКМ щоб завершити
+                                        </span>
+                                    )}
                                     {walls.length > 0 && (
                                         <button
                                             style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#e57373' }}
@@ -1065,6 +1401,77 @@ const GameTable = () => {
                             {DICE_TYPES.map((sides) => (
                                 <button key={sides} style={diceBtnStyle} onClick={() => handleRoll(sides)}>d{sides}</button>
                             ))}
+                        </div>
+                    </div>
+
+                    {/* Music Player */}
+                    <div style={musicSectionStyle}>
+                        <div style={panelLabelStyle}>🎵 Музика</div>
+
+                        {/* Track list */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 5 }}>
+                            {music.tracks.length === 0 && (
+                                <p style={{ color: '#555', fontSize: 10, textAlign: 'center', margin: '2px 0' }}>
+                                    {isMaster ? 'Додай треки нижче' : 'Треків поки немає'}
+                                </p>
+                            )}
+                            {music.tracks.map(track => {
+                                const isActive = track.id === music.current_id;
+                                return (
+                                    <div key={track.id} style={{
+                                        display: 'flex', alignItems: 'center', gap: 3,
+                                        padding: '3px 6px', borderRadius: 4,
+                                        backgroundColor: isActive ? '#2a1f00' : '#0d0d0d',
+                                        border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
+                                        cursor: isMaster ? 'pointer' : 'default',
+                                    }} onClick={() => isMaster && handlePlayTrack(track.id)}>
+                                        <span style={{ fontSize: 9, color: isActive ? '#ffc400' : '#888', flexShrink: 0 }}>
+                                            {isActive ? (music.is_playing ? '▶' : '⏸') : '○'}
+                                        </span>
+                                        <span style={{ flex: 1, fontSize: 10, color: isActive ? '#ffc400' : '#aaa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={track.title}>
+                                            {track.title}
+                                        </span>
+                                        {isMaster && (
+                                            <button onClick={(e) => { e.stopPropagation(); handleDeleteTrack(track.id); }} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 11, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Master controls */}
+                        {isMaster && (
+                            <>
+                                <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
+                                    <input
+                                        placeholder="YouTube посилання..."
+                                        value={musicUrl}
+                                        onChange={e => setMusicUrl(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && handleAddTrack()}
+                                        style={{ ...initInputStyle, flex: 1, fontSize: 9 }}
+                                    />
+                                    <button style={initSmallBtn} onClick={handleAddTrack} title="Додати трек">+</button>
+                                </div>
+                                {music.tracks.length > 0 && (
+                                    <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
+                                        <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleTogglePlay} title={music.is_playing ? 'Пауза' : 'Грати'}>
+                                            {music.is_playing ? '⏸ Пауза' : '▶ Грати'}
+                                        </button>
+                                        <button style={{ ...initSmallBtn }} onClick={handleStopMusic} title="Стоп">⏹</button>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {/* Volume — for everyone */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <span style={{ fontSize: 10, color: '#555', flexShrink: 0 }}>🔈</span>
+                            <input
+                                type="range" min="0" max="100" value={volume}
+                                onChange={e => setVolume(Number(e.target.value))}
+                                style={{ flex: 1, accentColor: '#ffc400', cursor: 'pointer' }}
+                            />
+                            <span style={{ fontSize: 9, color: '#555', width: 24, textAlign: 'right', flexShrink: 0 }}>{volume}%</span>
                         </div>
                     </div>
 
@@ -1171,9 +1578,27 @@ const GameTable = () => {
                                         ) : (
                                             <span style={{ width: 30, fontSize: 11, fontWeight: 'bold', color: '#ffc400', textAlign: 'center', flexShrink: 0 }}>{entry.initiative}</span>
                                         )}
-                                        <span style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#e0d6c8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            {isActive ? '▶ ' : ''}{entry.name}
-                                        </span>
+                                        {isMaster && editingInitName?.id === entry.id ? (
+                                            <input
+                                                autoFocus
+                                                value={editingInitName.value}
+                                                onChange={e => setEditingInitName({ id: entry.id, value: e.target.value })}
+                                                onBlur={() => handleRenameInitEntry(entry.id, editingInitName.value)}
+                                                onKeyDown={e => {
+                                                    if (e.key === 'Enter') handleRenameInitEntry(entry.id, editingInitName.value);
+                                                    if (e.key === 'Escape') setEditingInitName(null);
+                                                }}
+                                                style={{ flex: 1, background: 'transparent', border: 'none', borderBottom: '1px solid #ffc400', color: isActive ? '#ffc400' : '#e0d6c8', fontSize: 11, padding: 0, outline: 'none', minWidth: 0 }}
+                                            />
+                                        ) : (
+                                            <span
+                                                style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#e0d6c8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: isMaster ? 'text' : 'default' }}
+                                                onClick={() => isMaster && setEditingInitName({ id: entry.id, value: entry.name })}
+                                                title={isMaster ? 'Клікни для редагування' : undefined}
+                                            >
+                                                {isActive ? '▶ ' : ''}{entry.name}
+                                            </span>
+                                        )}
                                         {isMaster && (
                                             <button onClick={() => handleDeleteInitEntry(entry.id)} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 12, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
                                         )}
@@ -1204,6 +1629,7 @@ const GameTable = () => {
                                             onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()}
                                             style={{ ...initInputStyle, width: 42 }}
                                         />
+                                        <button style={initSmallBtn} onClick={() => setNewEntryInit(String(rollDice(20)))} title="Кинути d20">🎲</button>
                                         <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleAddInitEntry}>OK</button>
                                     </div>
                                 </div>
@@ -1233,6 +1659,9 @@ const GameTable = () => {
                 </div>
             </div>
         </div>
+        {/* Hidden YouTube player — renders after session loads */}
+        <div ref={ytDivRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', overflow: 'hidden', bottom: 0, left: 0 }} />
+        </>
     );
 };
 
@@ -1263,6 +1692,7 @@ const toolBtnStyle       = { backgroundColor: 'transparent', color: '#e0d6c8', b
 const btnDangerStyle     = { backgroundColor: 'transparent', color: '#e57373', border: '1px solid #e57373', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer', fontSize: '13px' };
 const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', border: '1px solid #81c784', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer', fontSize: '13px' };
 
+const musicSectionStyle    = { padding: '8px 12px', borderBottom: '1px solid #3a2e1e' };
 const playersSectionStyle  = { padding: '10px 12px', borderBottom: '1px solid #3a2e1e', display: 'flex', flexDirection: 'column', gap: '6px' };
 const initiativeSectionStyle = { padding: '8px 12px', borderBottom: '1px solid #3a2e1e' };
 const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#888', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4 };

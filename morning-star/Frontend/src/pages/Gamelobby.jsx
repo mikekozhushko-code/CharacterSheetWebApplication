@@ -185,15 +185,16 @@ const GameLobby = () => {
                 <h1 style={{ textAlign: 'center', color: '#ffc400', letterSpacing: '2px', marginBottom: '48px' }}>
                     ⚔️ Game Lobby
                 </h1>
-                <button
-                    onClick={() => setShowDungeon(true)}
-                    style={{
-                        background: "transparent", color: "#ffc400",
-                        border: "1px solid #5e3a03", borderRadius: 8,
-                        padding: "10px 20px", fontSize: 14, cursor: "pointer",
-                        display: "block", margin: "0 auto 32px",
-                    }}
-                >🎮 Зіграти поки чекаєш</button>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginBottom: '32px' }}>
+                    <button
+                        onClick={() => setShowDungeon(true)}
+                        style={btnTopActionStyle}
+                    >🎮 Зіграти поки чекаєш</button>
+                    <button
+                        onClick={() => navigate('/worldbuilder')}
+                        style={{ ...btnTopActionStyle, color: '#b39ddb', border: '1px solid #4a3a6e' }}
+                    >🌍 World Builder</button>
+                </div>
 
                 {/* ── Create + Join ── */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '48px' }}>
@@ -578,6 +579,11 @@ const charCardStyle = {
     padding: '10px 14px', borderRadius: '8px',
     backgroundColor: '#0d0d0d', border: '1px solid #3a2e1e',
     cursor: 'pointer', transition: 'border-color 0.15s',
+};
+const btnTopActionStyle = {
+    background: 'transparent', color: '#ffc400',
+    border: '1px solid #5e3a03', borderRadius: 8,
+    padding: '10px 20px', fontSize: 14, cursor: 'pointer',
 };
 
 export default GameLobby;

@@ -16,6 +16,7 @@ class GameSession(models.Model):
     )
 
     initiative_data = models.JSONField(default=dict)
+    music_data      = models.JSONField(default=dict, blank=True)
 
     def save(self, *args, **kwargs):
         if not self.code:

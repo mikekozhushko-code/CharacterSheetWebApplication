@@ -1,8 +1,30 @@
 import json
+import uuid
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 from django.conf import settings
+from django.db.models import Q
 from .models import GameSession, Scene, SessionPlayer
+
+
+def _normalize_walls(walls):
+    """Convert legacy rect walls {x,y,w,h} to polyline format {id, pts}."""
+    result = []
+    for w in walls:
+        if w.get('pts'):
+            result.append(w)
+        else:
+            result.append({
+                'id': w.get('id', str(uuid.uuid4())),
+                'pts': [
+                    {'x': w['x'],           'y': w['y']},
+                    {'x': w['x'] + w['w'],  'y': w['y']},
+                    {'x': w['x'] + w['w'],  'y': w['y'] + w['h']},
+                    {'x': w['x'],           'y': w['y'] + w['h']},
+                    {'x': w['x'],           'y': w['y']},
+                ],
+            })
+    return result
 
 class TableConsumer(AsyncWebsocketConsumer):
     async def connect(self):
@@ -11,6 +33,10 @@ class TableConsumer(AsyncWebsocketConsumer):
         self.user         = self.scope.get('user')
 
         if not self.user or not self.user.is_authenticated:
+            await self.close()
+            return
+
+        if not await self.can_access_session():
             await self.close()
             return
 
@@ -46,6 +72,8 @@ class TableConsumer(AsyncWebsocketConsumer):
             'update_walls':  self.handle_update_walls,
             # ── Ініціатива ──
             'update_initiative': self.handle_update_initiative,
+            # ── Музика ──
+            'update_music': self.handle_update_music,
         }
         # character_hp_changed is only sent server→client (from characters/views.py), not client→server
         handler = handlers.get(msg_type)
@@ -219,6 +247,19 @@ class TableConsumer(AsyncWebsocketConsumer):
             'message': {'type': 'update_initiative', 'payload': payload}
         })
 
+    async def handle_update_music(self, payload):
+        if not await self.is_master():
+            return
+        await self.save_music(payload)
+        await self.channel_layer.group_send(self.room_group, {
+            'type':    'broadcast',
+            'message': {'type': 'music_update', 'payload': payload}
+        })
+
+    @database_sync_to_async
+    def save_music(self, music_data):
+        GameSession.objects.filter(code=self.session_code).update(music_data=music_data)
+
     @database_sync_to_async
     def save_initiative(self, data):
         GameSession.objects.filter(code=self.session_code).update(initiative_data=data)
@@ -301,8 +342,9 @@ class TableConsumer(AsyncWebsocketConsumer):
                 'tokens':          tokens,
                 'players':         players,
                 'fog_zones':       list(active.fog_zones) if active else [],
-                'walls':           list(active.walls) if active else [],
+                'walls':           _normalize_walls(list(active.walls)) if active else [],
                 'initiative':      session.initiative_data or {},
+                'music':           session.music_data or {},
                 'grid': {
                     'enabled': active.grid_enabled,
                     'snap':    active.grid_snap,
@@ -313,6 +355,12 @@ class TableConsumer(AsyncWebsocketConsumer):
             }
         except GameSession.DoesNotExist:
             return {'scenes': [], 'active_scene_id': None, 'tokens': [], 'players': []}
+
+    @database_sync_to_async
+    def can_access_session(self):
+        return GameSession.objects.filter(
+            Q(code=self.session_code) & (Q(master=self.user) | Q(players=self.user))
+        ).exists()
 
     @database_sync_to_async
     def is_master(self):
@@ -344,7 +392,7 @@ class TableConsumer(AsyncWebsocketConsumer):
         GameSession.objects.filter(code=self.session_code).update(active_scene_id=scene_id)
         Scene.objects.filter(id=scene_id).update(is_visible=False)
         scene = Scene.objects.get(id=scene_id)
-        return scene.tokens, list(scene.fog_zones), list(scene.walls), {
+        return scene.tokens, list(scene.fog_zones), _normalize_walls(list(scene.walls)), {
             'enabled': scene.grid_enabled,
             'snap':    scene.grid_snap,
             'size':    scene.grid_size,

@@ -100,7 +100,7 @@ class SceneDetailView(APIView):
 class TableImageUploadView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes     = [MultiPartParser]
-    MAX_MB             = 5
+    MAX_MB             = 10
     ALLOWED_TYPES      = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
 
     def post(self, request):
