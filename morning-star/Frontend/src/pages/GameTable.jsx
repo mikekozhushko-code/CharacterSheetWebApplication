@@ -143,6 +143,23 @@ function normalizeWall(w) {
     };
 }
 
+// ─── Context menu item ────────────────────────────────────────────────────────
+const CtxItem = ({ icon, label, onClick, disabled, danger, active }) => (
+    <div
+        onClick={disabled ? undefined : onClick}
+        onMouseEnter={e => { if (!disabled) e.currentTarget.style.background = '#2a1f00'; }}
+        onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+        style={{
+            padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 8,
+            fontSize: 13, cursor: disabled ? 'not-allowed' : 'pointer',
+            color: disabled ? '#555' : danger ? '#e57373' : active ? '#ffc400' : '#e0d6c8',
+        }}
+    >
+        <span style={{ width: 16, textAlign: 'center' }}>{icon}</span>
+        <span>{label}</span>
+    </div>
+);
+
 // ─── SplashScreen ─────────────────────────────────────────────────────────────
 const SplashScreen = () => (
     <div style={splashStyle}>
@@ -313,6 +330,10 @@ const GameTable = () => {
     const ytDivRef    = useRef(null);
     const ytReadyRef  = useRef(false);
     const pendingRef  = useRef(null); // { video_id, play } — queued while player loads
+
+    const [contextMenu, setContextMenu] = useState(null);
+    // { screenX, screenY, canvasX, canvasY, type: 'canvas'|'token'|'image', objectId }
+    const pendingDropPosRef = useRef(null); // canvas coords where next upload should be placed
 
     const fogCanvasRef   = useRef(null);
     const fogStartRef    = useRef(null);
@@ -786,6 +807,16 @@ const GameTable = () => {
         if (!wallMode) { setWallPts([]); setWallPreview(null); }
     }, [wallMode]);
 
+    // Close context menu on outside click or Escape
+    useEffect(() => {
+        if (!contextMenu) return;
+        const onDown = () => closeContextMenu();
+        const onKey  = (e) => { if (e.key === 'Escape') closeContextMenu(); };
+        document.addEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+    }, [contextMenu]);
+
     // Escape = cancel, Backspace = undo last point
     useEffect(() => {
         if (!wallMode) return;
@@ -994,9 +1025,11 @@ const GameTable = () => {
         e.target.value = '';
         setIsUploading(true);
         try {
-            const src     = await uploadFile(file);
-            const snapped = snapToGrid(200, 200);
-            const newObj  = { id: Date.now(), type: 'image', ...snapped, w: 200, h: 150, src, label: file.name };
+            const src  = await uploadFile(file);
+            const drop = pendingDropPosRef.current;
+            pendingDropPosRef.current = null;
+            const pos  = drop ? snapToGrid(drop.x - 100, drop.y - 75) : snapToGrid(200, 200);
+            const newObj = { id: Date.now(), type: 'image', ...pos, w: 200, h: 150, src, label: file.name };
             setObjects((prev) => { const u = [...prev, newObj]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         } catch (err) {
             alert(err.message || 'Помилка завантаження зображення');
@@ -1011,9 +1044,11 @@ const GameTable = () => {
         e.target.value = '';
         setIsUploading(true);
         try {
-            const src      = await uploadFile(file);
-            const snapped  = snapToGrid(200, 200);
-            const newToken = { id: Date.now(), type: 'token', ...snapped, w: grid.size, h: grid.size, src, label: file.name.replace(/\.[^.]+$/, '') };
+            const src  = await uploadFile(file);
+            const drop = pendingDropPosRef.current;
+            pendingDropPosRef.current = null;
+            const pos  = drop ? snapToGrid(drop.x - grid.size / 2, drop.y - grid.size / 2) : snapToGrid(200, 200);
+            const newToken = { id: Date.now(), type: 'token', ...pos, w: grid.size, h: grid.size, src, label: file.name.replace(/\.[^.]+$/, '') };
             setObjects((prev) => { const u = [...prev, newToken]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         } catch (err) {
             alert(err.message || 'Помилка завантаження токена');
@@ -1026,6 +1061,54 @@ const GameTable = () => {
         if (!selectedId) return;
         setObjects((prev) => { const u = prev.filter((o) => o.id !== selectedId); wsSend('delete_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         setSelectedId(null);
+    };
+
+    // ── Context menu ─────────────────────────────────────────────────────────
+    const closeContextMenu = () => setContextMenu(null);
+
+    const onContextMenu = (e) => {
+        if (wallMode) return; // wall mode owns right-click
+        e.preventDefault();
+        if (!isMaster) return;
+        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        const obj = getObjectAt(x, y);
+        setContextMenu({
+            screenX: e.clientX, screenY: e.clientY,
+            canvasX: x, canvasY: y,
+            type: obj ? obj.type : 'canvas',
+            objectId: obj?.id ?? null,
+        });
+    };
+
+    const handleCtxAddMap = () => {
+        pendingDropPosRef.current = { x: contextMenu.canvasX, y: contextMenu.canvasY };
+        closeContextMenu();
+        fileInputRef.current.click();
+    };
+
+    const handleCtxAddToken = () => {
+        pendingDropPosRef.current = { x: contextMenu.canvasX, y: contextMenu.canvasY };
+        closeContextMenu();
+        tokenFileInputRef.current.click();
+    };
+
+    const handleCtxDelete = () => {
+        const id = contextMenu.objectId;
+        closeContextMenu();
+        setObjects(prev => { const u = prev.filter(o => o.id !== id); wsSend('delete_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
+        if (selectedId === id) setSelectedId(null);
+    };
+
+    const handleCtxToggleLock = () => {
+        const id = contextMenu.objectId;
+        closeContextMenu();
+        setObjects(prev => { const u = prev.map(o => o.id === id ? { ...o, locked: !o.locked } : o); wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
+    };
+
+    const handleCtxToggleHide = () => {
+        const id = contextMenu.objectId;
+        closeContextMenu();
+        setObjects(prev => { const u = prev.map(o => o.id === id ? { ...o, hidden: !o.hidden } : o); wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
     const handleGenerateToken = (player) => {
@@ -1098,10 +1181,12 @@ const GameTable = () => {
 
     const onMouseDown = (e) => {
         if (e.button !== 0) return;
+        if (contextMenu) { closeContextMenu(); return; }
         const { x, y } = toCanvasCoords(e.clientX, e.clientY);
         const obj = getObjectAt(x, y);
         if (!obj) { setSelectedId(null); return; }
         setSelectedId(obj.id);
+        if (obj.locked) return; // locked — nobody drags
         if (isMaster && isResizeHandle(obj, x, y)) {
             setResizing({ id: obj.id, startX: x, startY: y, startW: obj.w, startH: obj.h });
             return;
@@ -1236,7 +1321,7 @@ const GameTable = () => {
                                 onMouseUp={onViewportMouseUp}
                                 onMouseLeave={() => { isPanning.current = false; onMouseUp(); if (wallMode) setWallPreview(null); }}
                                 onClick={wallMode ? onWallClick : undefined}
-                                onContextMenu={wallMode ? onWallRightClick : undefined}
+                                onContextMenu={wallMode ? onWallRightClick : onContextMenu}
                             >
                                 {/* Layer 1 — background images */}
                                 <div style={{ ...transformStyle, zIndex: 1, pointerEvents: 'none' }}>
@@ -1257,7 +1342,9 @@ const GameTable = () => {
 
                                 {/* Layer 3 — tokens */}
                                 <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : fogMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={wallMode ? undefined : onMouseDown}>
-                                    {objects.map((obj) => {
+                                    {objects
+                                        .filter(obj => isMaster || !obj.hidden)
+                                        .map((obj) => {
                                         const hpPct = (obj.type === 'token' && obj.hp_max)
                                             ? Math.max(0, obj.hp_current / obj.hp_max) : null;
                                         const hpColor = hpPct === null ? null
@@ -1268,7 +1355,9 @@ const GameTable = () => {
                                         return (
                                             <div key={obj.id} style={{
                                                 position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
-                                                overflow: 'visible', cursor: 'grab',
+                                                overflow: 'visible',
+                                                cursor: obj.locked ? 'not-allowed' : 'grab',
+                                                opacity: obj.hidden ? 0.35 : 1,
                                                 pointerEvents: obj.type === 'image' ? 'none' : 'auto',
                                             }}>
                                                 {/* The visual circle / rect */}
@@ -1296,6 +1385,13 @@ const GameTable = () => {
                                                     <div style={{ position: 'absolute', top: 'calc(105% + 7px)', left: 0, width: '100%', textAlign: 'center', fontSize: 9, color: '#aaa', pointerEvents: 'none' }}>
                                                         {obj.hp_current}/{obj.hp_max}
                                                     </div>
+                                                )}
+                                                {/* Status badges */}
+                                                {obj.locked && (
+                                                    <div style={{ position: 'absolute', top: -8, right: -8, fontSize: 11, background: '#1a1208', border: '1px solid #5e3a03', borderRadius: '50%', width: 18, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>🔒</div>
+                                                )}
+                                                {obj.hidden && isMaster && (
+                                                    <div style={{ position: 'absolute', top: -8, left: -8, fontSize: 11, background: '#1a1208', border: '1px solid #5e3a03', borderRadius: '50%', width: 18, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>👁️</div>
                                                 )}
                                                 {/* Resize handle */}
                                                 {isMaster && selectedId === obj.id && obj.type === 'token' && <div style={resizeHandleStyle} />}
@@ -1328,18 +1424,13 @@ const GameTable = () => {
                             {/* Toolbar */}
                             {isMaster && (
                                 <div style={toolbarStyle}>
+                                    {/* Hidden file inputs — triggered from context menu */}
                                     <input type="file" accept="image/*" ref={fileInputRef} style={{ display: 'none' }} onChange={handleImageUpload} />
-                                    <button style={{ ...toolBtnStyle, opacity: isUploading ? 0.5 : 1 }} onClick={() => !isUploading && fileInputRef.current.click()} disabled={isUploading}>
-                                        {isUploading ? '⏳ Uploading...' : '🖼️ Add Image'}
-                                    </button>
-
                                     <input type="file" accept="image/*" ref={tokenFileInputRef} style={{ display: 'none' }} onChange={handleTokenImageSelect} />
-                                    <button style={{ ...toolBtnStyle, opacity: isUploading ? 0.5 : 1 }} onClick={() => !isUploading && tokenFileInputRef.current.click()} disabled={isUploading}>
-                                        {isUploading ? '⏳ Uploading...' : '👤 Add Token'}
-                                    </button>
 
-                                    <button style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#e57373', opacity: selectedId ? 1 : 0.4 }}
-                                        onClick={handleDelete} disabled={!selectedId}>🗑️ Delete</button>
+                                    {isUploading && (
+                                        <span style={{ fontSize: 12, color: '#aaa', padding: '0 8px' }}>⏳ Uploading...</span>
+                                    )}
 
                                     <div style={{ position: 'relative' }}>
                                         <button
@@ -1661,6 +1752,56 @@ const GameTable = () => {
         </div>
         {/* Hidden YouTube player — renders after session loads */}
         <div ref={ytDivRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', overflow: 'hidden', bottom: 0, left: 0 }} />
+
+        {/* Context menu */}
+        {contextMenu && isMaster && (
+            <div
+                onMouseDown={e => e.stopPropagation()}
+                style={{
+                    position: 'fixed',
+                    top: Math.min(contextMenu.screenY, window.innerHeight - 200),
+                    left: Math.min(contextMenu.screenX, window.innerWidth - 180),
+                    zIndex: 9999,
+                    background: '#1a1208',
+                    border: '1px solid #5e3a03',
+                    borderRadius: 8,
+                    padding: '4px 0',
+                    minWidth: 170,
+                    boxShadow: '0 6px 24px rgba(0,0,0,0.85)',
+                    userSelect: 'none',
+                }}
+            >
+                {contextMenu.type === 'canvas' ? (
+                    <>
+                        <CtxItem icon="🖼️" label="Додати карту" onClick={handleCtxAddMap} disabled={isUploading} />
+                        <CtxItem icon="👤" label="Додати токен" onClick={handleCtxAddToken} disabled={isUploading} />
+                        <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
+                        <CtxItem icon="🌫" label={fogMode ? 'Вийти з Fog' : 'Режим Fog'} active={fogMode}
+                            onClick={() => { setFogMode(p => !p); setWallMode(false); closeContextMenu(); }} />
+                        <CtxItem icon="🧱" label={wallMode ? 'Вийти з Walls' : 'Режим Walls'} active={wallMode}
+                            onClick={() => { setWallMode(p => !p); setFogMode(false); closeContextMenu(); }} />
+                    </>
+                ) : (() => {
+                    const obj = objects.find(o => o.id === contextMenu.objectId);
+                    return (
+                        <>
+                            <CtxItem icon="🗑️" label="Видалити" onClick={handleCtxDelete} danger />
+                            <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
+                            <CtxItem
+                                icon={obj?.locked ? '🔓' : '🔒'}
+                                label={obj?.locked ? 'Розблокувати' : 'Закріпити'}
+                                onClick={handleCtxToggleLock}
+                            />
+                            <CtxItem
+                                icon={obj?.hidden ? '👁️' : '🙈'}
+                                label={obj?.hidden ? 'Показати' : 'Сховати'}
+                                onClick={handleCtxToggleHide}
+                            />
+                        </>
+                    );
+                })()}
+            </div>
+        )}
         </>
     );
 };
