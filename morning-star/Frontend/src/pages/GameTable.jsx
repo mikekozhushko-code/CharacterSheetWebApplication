@@ -1111,6 +1111,26 @@ const GameTable = () => {
         setObjects(prev => { const u = prev.map(o => o.id === id ? { ...o, hidden: !o.hidden } : o); wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
+    const handleCtxCopy = () => {
+        const id = contextMenu.objectId;
+        closeContextMenu();
+        const original = objects.find(o => o.id === id);
+        if (!original) return;
+        const copy = { ...original, id: Date.now(), x: original.x + 20, y: original.y + 20 };
+        setObjects(prev => { const u = [...prev, copy]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
+    };
+
+    const handleTokenFieldChange = (id, field, value) => {
+        setObjects(prev => {
+            const u = prev.map(o => o.id === id
+                ? { ...o, [field]: field === 'notes' ? value : (value === '' ? null : Number(value)) }
+                : o
+            );
+            wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u });
+            return u;
+        });
+    };
+
     const handleGenerateToken = (player) => {
         const snapped = snapToGrid(200, 200);
         const newToken = {
@@ -1797,11 +1817,83 @@ const GameTable = () => {
                                 label={obj?.hidden ? 'Показати' : 'Сховати'}
                                 onClick={handleCtxToggleHide}
                             />
+                            {contextMenu.type === 'token' && (
+                                <>
+                                    <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
+                                    <CtxItem icon="📋" label="Копіювати" onClick={handleCtxCopy} />
+                                </>
+                            )}
                         </>
                     );
                 })()}
             </div>
         )}
+
+        {/* Token Info Panel — master only, appears when a token is selected */}
+        {isMaster && selectedId && !contextMenu && (() => {
+            const obj = objects.find(o => o.id === selectedId && o.type === 'token');
+            if (!obj) return null;
+            const rect = viewportRef.current?.getBoundingClientRect();
+            if (!rect) return null;
+            const sx = rect.left + obj.x * camera.zoom + camera.x;
+            const sy = rect.top  + obj.y * camera.zoom + camera.y;
+            const sw = obj.w * camera.zoom;
+            const panelW = 200;
+            const left = sx + sw + 8 + panelW > window.innerWidth ? sx - panelW - 8 : sx + sw + 8;
+            return (
+                <div
+                    onMouseDown={e => e.stopPropagation()}
+                    style={{
+                        position: 'fixed',
+                        left: Math.max(8, left),
+                        top: Math.max(8, Math.min(sy, window.innerHeight - 240)),
+                        width: panelW,
+                        background: '#1a1208',
+                        border: '1px solid #5e3a03',
+                        borderRadius: 8,
+                        padding: '12px',
+                        zIndex: 9998,
+                        boxShadow: '0 6px 24px rgba(0,0,0,0.85)',
+                        pointerEvents: 'auto',
+                    }}
+                >
+                    <div style={{ color: '#ffc400', fontSize: 13, fontWeight: 'bold', marginBottom: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {obj.label || 'Токен'}
+                    </div>
+                    <div style={{ color: '#888', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>HP</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                        <input
+                            type="number"
+                            value={obj.hp_current ?? ''}
+                            placeholder="–"
+                            onChange={e => handleTokenFieldChange(obj.id, 'hp_current', e.target.value)}
+                            style={tokenInfoInputStyle}
+                        />
+                        <span style={{ color: '#555' }}>/</span>
+                        <input
+                            type="number"
+                            value={obj.hp_max ?? ''}
+                            placeholder="–"
+                            onChange={e => handleTokenFieldChange(obj.id, 'hp_max', e.target.value)}
+                            style={tokenInfoInputStyle}
+                        />
+                    </div>
+                    <div style={{ color: '#888', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>Нотатки</div>
+                    <textarea
+                        value={obj.notes ?? ''}
+                        onChange={e => handleTokenFieldChange(obj.id, 'notes', e.target.value)}
+                        placeholder="AC, атака, пасивне сприйняття..."
+                        style={{
+                            width: '100%', height: 80, resize: 'vertical',
+                            boxSizing: 'border-box', fontFamily: 'inherit',
+                            background: '#0d0d0d', border: '1px solid #3a2e1e',
+                            borderRadius: 4, color: '#e0d6c8', fontSize: 12,
+                            padding: '6px 8px', outline: 'none',
+                        }}
+                    />
+                </div>
+            );
+        })()}
         </>
     );
 };
@@ -1837,7 +1929,8 @@ const musicSectionStyle    = { padding: '8px 12px', borderBottom: '1px solid #3a
 const playersSectionStyle  = { padding: '10px 12px', borderBottom: '1px solid #3a2e1e', display: 'flex', flexDirection: 'column', gap: '6px' };
 const initiativeSectionStyle = { padding: '8px 12px', borderBottom: '1px solid #3a2e1e' };
 const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#888', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4 };
-const initInputStyle = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 10, padding: '2px 6px', width: '100%', outline: 'none', boxSizing: 'border-box' };
+const initInputStyle     = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 10, padding: '2px 6px', width: '100%', outline: 'none', boxSizing: 'border-box' };
+const tokenInfoInputStyle = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '4px 6px', outline: 'none', width: '100%', boxSizing: 'border-box' };
 const playerCardStyle     = { display: 'flex', alignItems: 'center', gap: '6px', padding: '5px', borderRadius: '6px', backgroundColor: '#0d0d0d' };
 const playerAvatarStyle   = { width: '28px', height: '28px', borderRadius: '50%', overflow: 'hidden', backgroundColor: '#2a1f00', border: '1px solid #3a2e1e', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
 const genTokenBtnStyle    = { background: 'none', border: '1px solid #5e3a03', borderRadius: '4px', color: '#ffc400', cursor: 'pointer', fontSize: '12px', padding: '2px 5px', flexShrink: 0, lineHeight: 1.2 };
