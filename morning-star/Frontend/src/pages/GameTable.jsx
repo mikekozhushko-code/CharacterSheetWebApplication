@@ -274,9 +274,26 @@ const GridSettings = ({ grid, onChange, onClose }) => (
     </div>
 );
 
-const gridPanelStyle  = { position: 'absolute', bottom: 56, left: '50%', transform: 'translateX(-50%)', background: '#1a1510', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, minWidth: 220, boxShadow: '0 4px 20px rgba(0,0,0,0.6)' };
+const gridPanelStyle  = { position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: '#1a1510', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, minWidth: 230, boxShadow: '0 4px 20px rgba(0,0,0,0.6)' };
 const gridRowStyle    = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 };
 const gridLabelStyle  = { fontSize: 12, color: '#aaa' };
+
+const CONDITIONS = [
+    { id: 'blinded',       icon: '🚫', label: 'Сліпий'          },
+    { id: 'charmed',       icon: '💕', label: 'Зачарований'     },
+    { id: 'deafened',      icon: '🔇', label: 'Глухий'          },
+    { id: 'frightened',    icon: '😱', label: 'Переляканий'     },
+    { id: 'grappled',      icon: '⛓️', label: 'Схоплений'       },
+    { id: 'incapacitated', icon: '💤', label: 'Недієздатний'    },
+    { id: 'invisible',     icon: '👻', label: 'Невидимий'       },
+    { id: 'paralyzed',     icon: '⚡', label: 'Паралізований'   },
+    { id: 'petrified',     icon: '🗿', label: 'Скам\'янілий'    },
+    { id: 'poisoned',      icon: '☠️', label: 'Отруєний'        },
+    { id: 'prone',         icon: '⬇️', label: 'Лежачий'         },
+    { id: 'restrained',    icon: '🕸️', label: 'Обплутаний'      },
+    { id: 'stunned',       icon: '⭐', label: 'Приголомшений'   },
+    { id: 'unconscious',   icon: '💀', label: 'Без свідомості'  },
+];
 
 // ─── GameTable ────────────────────────────────────────────────────────────────
 const GameTable = () => {
@@ -286,6 +303,16 @@ const GameTable = () => {
     const canvasRef          = useRef(null);
     const viewportRef        = useRef(null);
     const tokenFileInputRef  = useRef(null);
+    const lastDragSendRef    = useRef(0);    // timestamp of last drag broadcast (ms)
+    const draggingRef        = useRef(null); // mirrors dragging state for WS handler closure
+    const dragPosRef         = useRef(null); // { id, x, y } — always-current drag position
+    const suppressMoveRef    = useRef(null); // { id, until } — ignore echoes after drop
+    const wallHistoryRef     = useRef([]);   // undo/redo stacks for walls
+    const wallHistoryIdxRef  = useRef(-1);
+    const fogHistoryRef      = useRef([]);   // undo/redo stacks for fog
+    const fogHistoryIdxRef   = useRef(-1);
+    const wallModeRef        = useRef(false);
+    const fogModeRef         = useRef(false);
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [session,       setSession]       = useState(null);
@@ -314,6 +341,12 @@ const GameTable = () => {
     const [wallPts,     setWallPts]     = useState([]);
     const [wallPreview, setWallPreview] = useState(null);
 
+    const [rulerMode,   setRulerMode]   = useState(false);
+    const [rulerStart,  setRulerStart]  = useState(null); // { x, y } canvas coords
+    const [rulerEnd,    setRulerEnd]    = useState(null); // { x, y } canvas coords
+
+    const [condMenuId,  setCondMenuId]  = useState(null); // token id with open conditions submenu
+
     const [initiativeList,    setInitiativeList]    = useState([]);
     const [initiativeTurnId,  setInitiativeTurnId]  = useState(null);
     const [initiativeRound,   setInitiativeRound]   = useState(1);
@@ -333,6 +366,13 @@ const GameTable = () => {
 
     const [contextMenu, setContextMenu] = useState(null);
     // { screenX, screenY, canvasX, canvasY, type: 'canvas'|'token'|'image', objectId }
+
+    const [showScenesPanel, setShowScenesPanel] = useState(false);
+    const [diceOpen,        setDiceOpen]        = useState(true);
+    const [musicOpen,       setMusicOpen]       = useState(false);
+    const [playersOpen,     setPlayersOpen]     = useState(true);
+    const [initiativeOpen,  setInitiativeOpen]  = useState(true);
+    const [logOpen,         setLogOpen]         = useState(true);
     const pendingDropPosRef = useRef(null); // canvas coords where next upload should be placed
 
     const fogCanvasRef   = useRef(null);
@@ -440,7 +480,16 @@ const GameTable = () => {
                 }
                 if (data.payload.music) setMusic(m => ({ ...m, ...data.payload.music, tracks: data.payload.music.tracks ?? m.tracks ?? [] }));
                 break;
+            case 'drag_preview':
+                // Sent by others during drag — server never echoes this back to the sender,
+                // so no need to filter by draggingRef here.
+                setObjects((prev) => prev.map((o) =>
+                    o.id === data.payload.id ? { ...o, x: data.payload.x, y: data.payload.y } : o
+                ));
+                break;
             case 'move_token':
+                // Final position on drop — ignore if we're currently dragging this object.
+                if (draggingRef.current?.id === data.payload.id) break;
                 setObjects((prev) => prev.map((o) =>
                     o.id === data.payload.id ? { ...o, x: data.payload.x, y: data.payload.y } : o
                 ));
@@ -612,20 +661,64 @@ const GameTable = () => {
     };
 
     // ── Fog of War ────────────────────────────────────────────────────────────
-    const handleUpdateFog = useCallback((zones) => {
+    const pushHistory = (histRef, idxRef, state) => {
+        const trimmed = histRef.current.slice(0, idxRef.current + 1);
+        histRef.current = [...trimmed, state].slice(-50);
+        idxRef.current = histRef.current.length - 1;
+    };
+
+    const handleUpdateFog = useCallback((zones, skipHistory = false) => {
+        if (!skipHistory) pushHistory(fogHistoryRef, fogHistoryIdxRef, zones);
         setFogZones(zones);
         wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: zones });
     }, [wsSend]);
 
     const handleClearFog = () => handleUpdateFog([]);
 
+    const undoFog = useCallback(() => {
+        const idx = fogHistoryIdxRef.current;
+        if (idx <= 0) return;
+        fogHistoryIdxRef.current--;
+        const prev = fogHistoryRef.current[fogHistoryIdxRef.current];
+        setFogZones(prev);
+        wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: prev });
+    }, [wsSend]);
+
+    const redoFog = useCallback(() => {
+        const idx = fogHistoryIdxRef.current;
+        if (idx >= fogHistoryRef.current.length - 1) return;
+        fogHistoryIdxRef.current++;
+        const next = fogHistoryRef.current[fogHistoryIdxRef.current];
+        setFogZones(next);
+        wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: next });
+    }, [wsSend]);
+
     // ── Walls ─────────────────────────────────────────────────────────────────
-    const handleUpdateWalls = useCallback((updated) => {
+    const handleUpdateWalls = useCallback((updated, skipHistory = false) => {
+        if (!skipHistory) pushHistory(wallHistoryRef, wallHistoryIdxRef, updated);
         setWalls(updated);
         wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: updated });
     }, [wsSend]);
 
     const handleClearWalls = () => handleUpdateWalls([]);
+
+    const undoWalls = useCallback(() => {
+        const idx = wallHistoryIdxRef.current;
+        if (idx <= 0) return;
+        wallHistoryIdxRef.current--;
+        const prev = wallHistoryRef.current[wallHistoryIdxRef.current];
+        setWalls(prev);
+        wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: prev });
+    }, [wsSend]);
+
+    const redoWalls = useCallback(() => {
+        const idx = wallHistoryIdxRef.current;
+        if (idx >= wallHistoryRef.current.length - 1) return;
+        wallHistoryIdxRef.current++;
+        const next = wallHistoryRef.current[wallHistoryIdxRef.current];
+        setWalls(next);
+        wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: next });
+    }, [wsSend]);
 
     // ── Initiative tracker ────────────────────────────────────────────────────
     const sendInitiative = useCallback((list, turnId, round, visible) => {
@@ -753,14 +846,21 @@ const GameTable = () => {
         sendMusic(updated);
     };
 
+    const snapWallPt = (rawX, rawY) => {
+        if (!grid.snap) return { x: rawX, y: rawY };
+        const s = grid.size || 60;
+        return { x: Math.round(rawX / s) * s, y: Math.round(rawY / s) * s };
+    };
+
     const onWallClick = (e) => {
         if (!wallMode || e.button !== 0) return;
         e.stopPropagation();
-        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        const raw = toCanvasCoords(e.clientX, e.clientY);
+        const { x, y } = snapWallPt(raw.x, raw.y);
         // Snap-to-close: clicking near the first point closes the polygon immediately
         if (wallPts.length >= 3) {
             const first = wallPts[0];
-            const dist  = Math.hypot(x - first.x, y - first.y);
+            const dist  = Math.hypot(raw.x - first.x, raw.y - first.y);
             if (dist <= WALL_SNAP_PX / camera.zoom) {
                 const pts = [...wallPts, { ...first }];
                 handleUpdateWalls([...walls, { id: String(Date.now()), pts }]);
@@ -777,7 +877,6 @@ const GameTable = () => {
         e.preventDefault();
         e.stopPropagation();
         if (wallPts.length >= 2) {
-            // Auto-close polygon: append first point so pointInPolygon works correctly
             const pts = wallPts.length >= 3
                 ? [...wallPts, { ...wallPts[0] }]
                 : wallPts;
@@ -789,11 +888,12 @@ const GameTable = () => {
 
     const onWallMouseMove = (e) => {
         if (!wallMode) return;
-        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        const raw = toCanvasCoords(e.clientX, e.clientY);
+        const { x, y } = snapWallPt(raw.x, raw.y);
         // Snap preview to first point when close enough to close the polygon
         if (wallPts.length >= 3) {
             const first = wallPts[0];
-            const dist  = Math.hypot(x - first.x, y - first.y);
+            const dist  = Math.hypot(raw.x - first.x, raw.y - first.y);
             if (dist <= WALL_SNAP_PX / camera.zoom) {
                 setWallPreview({ x: first.x, y: first.y, snapping: true });
                 return;
@@ -807,6 +907,11 @@ const GameTable = () => {
         if (!wallMode) { setWallPts([]); setWallPreview(null); }
     }, [wallMode]);
 
+    // Clear ruler when exiting ruler mode
+    useEffect(() => {
+        if (!rulerMode) { setRulerStart(null); setRulerEnd(null); }
+    }, [rulerMode]);
+
     // Close context menu on outside click or Escape
     useEffect(() => {
         if (!contextMenu) return;
@@ -817,7 +922,11 @@ const GameTable = () => {
         return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
     }, [contextMenu]);
 
-    // Escape = cancel, Backspace = undo last point
+    // Keep mode refs in sync for keyboard handler
+    useEffect(() => { wallModeRef.current = wallMode; }, [wallMode]);
+    useEffect(() => { fogModeRef.current  = fogMode;  }, [fogMode]);
+
+    // Escape = cancel, Backspace = undo last point (wall mode)
     useEffect(() => {
         if (!wallMode) return;
         const onKey = (e) => {
@@ -828,6 +937,22 @@ const GameTable = () => {
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [wallMode, wallPts.length]);
+
+    // Ctrl+Z / Ctrl+Y — undo/redo walls and fog (global, ignores inputs)
+    useEffect(() => {
+        const onKey = (e) => {
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+            const isUndo = e.ctrlKey && !e.shiftKey && e.key === 'z';
+            const isRedo = e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'z'));
+            if (!isUndo && !isRedo) return;
+            e.preventDefault();
+            if (wallModeRef.current) { isUndo ? undoWalls() : redoWalls(); }
+            else if (fogModeRef.current) { isUndo ? undoFog() : redoFog(); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [undoWalls, redoWalls, undoFog, redoFog]);
 
     const handleUpdateTokenVision = (tokenId, vision) => {
         setObjects((prev) => {
@@ -1120,6 +1245,23 @@ const GameTable = () => {
         setObjects(prev => { const u = [...prev, copy]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
+    const handleCtxToggleCondition = (conditionId) => {
+        const id = contextMenu.objectId;
+        setObjects(prev => {
+            const u = prev.map(o => {
+                if (o.id !== id) return o;
+                const conds = o.conditions || [];
+                const next = conds.includes(conditionId)
+                    ? conds.filter(c => c !== conditionId)
+                    : [...conds, conditionId];
+                return { ...o, conditions: next };
+            });
+            wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u });
+            return u;
+        });
+    };
+
+
     const handleTokenFieldChange = (id, field, value) => {
         setObjects(prev => {
             const u = prev.map(o => o.id === id
@@ -1154,15 +1296,34 @@ const GameTable = () => {
 
     // ── Viewport handlers (pan + drag/resize compose here) ───────────────────
     const onViewportMouseDown = (e) => {
-        if (wallMode) return; // handled by onClick / onContextMenu
-        if (fogMode) {
-            const { x, y } = toCanvasCoords(e.clientX, e.clientY);
-            if (!getObjectAt(x, y)) onFogMouseDown(e);
+        onPanStart(e);
+        if (rulerMode) {
+            if (e.button === 0) {
+                const pos = toCanvasCoords(e.clientX, e.clientY);
+                setRulerStart(pos);
+                setRulerEnd(pos);
+            }
             return;
         }
-        onPanStart(e);
+        if (wallMode) return;
+        if (fogMode) {
+            if (e.button !== 1) {
+                const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+                if (!getObjectAt(x, y)) onFogMouseDown(e);
+            }
+            return;
+        }
+        if (e.button === 0) {
+            const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+            if (!getObjectAt(x, y)) setSelectedId(null);
+        }
     };
     const onViewportMouseMove = (e) => {
+        onPanMove(e);
+        if (rulerMode) {
+            if (rulerStart) setRulerEnd(toCanvasCoords(e.clientX, e.clientY));
+            return;
+        }
         if (wallMode) {
             onWallMouseMove(e);
             return;
@@ -1171,24 +1332,28 @@ const GameTable = () => {
             if (dragging || resizing) { onMouseMove(e); } else { onFogMouseMove(e); }
             return;
         }
-        onPanMove(e);
         onMouseMove(e);
     };
     const onViewportMouseUp = (e) => {
+        onPanEnd(e);
+        if (rulerMode) return; // ruler stays until mode is toggled off
         if (wallMode) return;
         if (fogMode) {
-            if (dragging || resizing) { onPanEnd(e); onMouseUp(); } else { onFogMouseUp(); }
+            if (dragging || resizing) { onMouseUp(); } else { onFogMouseUp(); }
             return;
         }
-        onPanEnd(e);
         onMouseUp();
     };
 
     // ── Drag / Resize ─────────────────────────────────────────────────────────
     const getObjectAt = (x, y) => {
+        const hits = (o) => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h;
+        // Tokens always take priority over background images regardless of array order.
         for (let i = objects.length - 1; i >= 0; i--) {
-            const o = objects[i];
-            if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) return o;
+            if (objects[i].type === 'token' && hits(objects[i])) return objects[i];
+        }
+        for (let i = objects.length - 1; i >= 0; i--) {
+            if (hits(objects[i])) return objects[i];
         }
         return null;
     };
@@ -1211,11 +1376,16 @@ const GameTable = () => {
             setResizing({ id: obj.id, startX: x, startY: y, startW: obj.w, startH: obj.h });
             return;
         }
-        setDragging({ id: obj.id, offsetX: x - obj.x, offsetY: y - obj.y });
+        const drag = { id: obj.id, offsetX: x - obj.x, offsetY: y - obj.y };
+        draggingRef.current = drag;
+        setDragging(drag);
     };
 
     const onMouseMove = (e) => {
-        if (!dragging && !resizing) return;
+        // Use refs instead of state — state updates are async, so stale-closure mousemove
+        // events fired after mouseup would still see the old dragging value and keep moving.
+        const activeDrag = draggingRef.current;
+        if (!activeDrag && !resizing) return;
         const { x, y } = toCanvasCoords(e.clientX, e.clientY);
         if (resizing) {
             const dx = x - resizing.startX, dy = y - resizing.startY;
@@ -1224,28 +1394,69 @@ const GameTable = () => {
             ));
             return;
         }
-        if (dragging) {
-            const pos = snapToGrid(x - dragging.offsetX, y - dragging.offsetY);
+        if (activeDrag) {
+            const pos = snapToGrid(x - activeDrag.offsetX, y - activeDrag.offsetY);
+            // bx/by capture the wall-adjusted position from inside the setState callback
+            // (updater runs synchronously, so they're ready for the wsSend below).
+            let bx = pos.x, by = pos.y;
             setObjects((prev) => {
-                const token = prev.find(o => o.id === dragging.id);
-                // Only apply wall collision to tokens (not background images)
+                const token = prev.find(o => o.id === activeDrag.id);
                 if (!token || token.type !== 'token' || walls.length === 0) {
-                    return prev.map(o => o.id === dragging.id ? { ...o, ...pos } : o);
+                    bx = pos.x; by = pos.y;
+                    return prev.map(o => o.id === activeDrag.id ? { ...o, ...pos } : o);
                 }
                 const blocked = (nx, ny) => walls.some(w => wallBlocksRect(w, nx, ny, token.w, token.h));
+                const dx = pos.x - token.x;
+                const dy = pos.y - token.y;
                 let fx = token.x, fy = token.y;
-                if (!blocked(pos.x, pos.y))       { fx = pos.x; fy = pos.y; }
-                else if (!blocked(pos.x, token.y)) { fx = pos.x; }
-                else if (!blocked(token.x, pos.y)) { fy = pos.y; }
-                return prev.map(o => o.id === dragging.id ? { ...o, x: fx, y: fy } : o);
+
+                if (!blocked(pos.x, pos.y)) {
+                    fx = pos.x; fy = pos.y;
+                } else if (dx !== 0 || dy !== 0) {
+                    let slid = false;
+                    outer: for (const wall of walls) {
+                        if (!wallBlocksRect(wall, pos.x, pos.y, token.w, token.h)) continue;
+                        for (let i = 0; i < wall.pts.length - 1; i++) {
+                            const a = wall.pts[i], b = wall.pts[i + 1];
+                            const wx = b.x - a.x, wy = b.y - a.y;
+                            const wLen = Math.sqrt(wx * wx + wy * wy);
+                            if (wLen < 1e-10) continue;
+                            const tx = wx / wLen, ty = wy / wLen;
+                            const dot = dx * tx + dy * ty;
+                            const sx = token.x + dot * tx;
+                            const sy = token.y + dot * ty;
+                            if (!blocked(sx, sy)) {
+                                fx = sx; fy = sy;
+                                slid = true;
+                                break outer;
+                            }
+                        }
+                    }
+                    if (!slid) {
+                        if (!blocked(pos.x, token.y)) fx = pos.x;
+                        else if (!blocked(token.x, pos.y)) fy = pos.y;
+                    }
+                }
+
+                bx = fx; by = fy;
+                return prev.map(o => o.id === activeDrag.id ? { ...o, x: fx, y: fy } : o);
             });
+
+            dragPosRef.current = { id: activeDrag.id, x: bx, y: by };
+            wsSend('drag_preview', { id: activeDrag.id, x: bx, y: by });
         }
     };
 
     const onMouseUp = () => {
         if (dragging) {
-            const obj = objects.find((o) => o.id === dragging.id);
-            if (obj) wsSend('move_token', { id: obj.id, x: obj.x, y: obj.y });
+            const pos = dragPosRef.current;
+            if (pos && pos.id === dragging.id) {
+                wsSend('move_token', { id: pos.id, x: pos.x, y: pos.y });
+            } else {
+                const obj = objects.find((o) => o.id === dragging.id);
+                if (obj) wsSend('move_token', { id: obj.id, x: obj.x, y: obj.y });
+            }
+            dragPosRef.current = null;
         }
         if (resizing) wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: objects });
         if (dragging || resizing) {
@@ -1253,6 +1464,7 @@ const GameTable = () => {
                 s.id === activeSceneIdRef.current ? { ...s, tokens: objects } : s
             ));
         }
+        draggingRef.current = null;
         setDragging(null);
         setResizing(null);
     };
@@ -1267,37 +1479,49 @@ const GameTable = () => {
         <div style={wrapperStyle}>
             {/* ── Top bar ── */}
             <div style={topBarStyle}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <span style={{ color: '#ffc400', fontWeight: 'bold', fontSize: '16px' }}>⚔️ {session.name}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                    <span style={{ color: '#ffc400', fontWeight: 'bold', fontSize: '15px', letterSpacing: '0.3px' }}>⚔️ {session.name}</span>
                     <span style={sessionCodeStyle}>{code}</span>
-                    <span style={{ fontSize: '11px', color: isConnected ? '#81c784' : '#e57373' }}>
-                        {isConnected ? '● Connected' : '○ Reconnecting...'}
+                    <span style={{ fontSize: '11px', color: isConnected ? '#6dbf6d' : '#e57373', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: isConnected ? '#6dbf6d' : '#e57373', display: 'inline-block', flexShrink: 0 }} />
+                        {isConnected ? 'Connected' : 'Reconnecting...'}
                     </span>
                     {isMaster && <span style={dmBadgeStyle}>👑 DM</span>}
-                    <span style={{ fontSize: '11px', color: '#888' }}>{Math.round(camera.zoom * 100)}%</span>
+                    <span style={{ fontSize: '11px', color: '#666', fontFamily: 'monospace' }}>{Math.round(camera.zoom * 100)}%</span>
                     {activeSceneId && (
-                        <span style={{ fontSize: '12px', color: '#aaa' }}>
+                        <span style={{ fontSize: '11px', color: '#888', display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <span style={{ color: '#555' }}>|</span>
                             📍 {scenes.find((s) => s.id === activeSceneId)?.name}
                         </span>
                     )}
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                    <button style={wikiBtn} onClick={() => window.open(`/wiki/${session.id}`, '_blank')}>📖 Wiki</button>
-                    <button onClick={() => navigate('/table')} style={btnDangerStyle}>Leave</button>
+                    {session.has_wiki && (
+                        <button style={wikiBtn} onClick={() => window.open(`/wiki/${session.id}`, '_blank')}>📖 Wiki</button>
+                    )}
+                    <button onClick={() => navigate('/table')} style={btnDangerStyle}>✕ Leave</button>
                 </div>
             </div>
 
             {/* ── Main area ── */}
             <div style={mainAreaStyle}>
-                {/* Scenes panel */}
+                {/* Scenes panel toggle + panel */}
                 {isMaster && (
-                    <div style={scenesPanelStyle}>
-                        <div style={panelLabelStyle}>🎬 Сцени</div>
+                    <>
+                        <button
+                            className="gt-scenes-toggle"
+                            onClick={() => setShowScenesPanel(p => !p)}
+                            style={scenesToggleBtnStyle}
+                            title={showScenesPanel ? 'Сховати сцени' : 'Показати сцени'}
+                        >{showScenesPanel ? '◀' : '▶'}</button>
+                        {showScenesPanel && (
+                        <div style={scenesPanelStyle}>
+                            <div style={panelLabelStyle}>🎬 Сцени</div>
                         {scenes.map((scene) => (
-                            <div key={scene.id} style={{
+                            <div key={scene.id} className="gt-scene-item" style={{
                                 ...sceneItemStyle,
                                 borderColor:     scene.id === activeSceneId ? '#ffc400' : '#3a2e1e',
-                                backgroundColor: scene.id === activeSceneId ? '#2a1f00' : 'transparent',
+                                backgroundColor: scene.id === activeSceneId ? '#2a1700' : 'transparent',
                             }}>
                                 {renamingId === scene.id ? (
                                     <input autoFocus value={renameValue}
@@ -1311,15 +1535,15 @@ const GameTable = () => {
                                     />
                                 ) : (
                                     <span
-                                        style={{ flex: 1, fontSize: '12px', cursor: 'pointer', color: scene.id === activeSceneId ? '#ffc400' : '#e0d6c8' }}
+                                        style={{ flex: 1, fontSize: '12px', cursor: 'pointer', color: scene.id === activeSceneId ? '#ffc400' : '#ccc' }}
                                         onClick={() => handleSwitchScene(scene.id)}
                                         onDoubleClick={() => { setRenamingId(scene.id); setRenameValue(scene.name); }}
                                     >{scene.name}</span>
                                 )}
-                                <button style={sceneDeleteBtnStyle} onClick={() => handleDeleteScene(scene.id)}>×</button>
+                                <button className="gt-scene-del" style={sceneDeleteBtnStyle} onClick={() => handleDeleteScene(scene.id)}>×</button>
                             </div>
                         ))}
-                        <button style={addSceneBtnStyle} onClick={handleAddScene}>+ Нова сцена</button>
+                        <button className="gt-add-scene" style={addSceneBtnStyle} onClick={handleAddScene}>+ Нова сцена</button>
                         {activeSceneId && (
                             <button style={{ ...addSceneBtnStyle, marginTop: '8px', color: isVisible ? '#81c784' : '#ffc400', borderColor: isVisible ? '#81c784' : '#ffc400' }}
                                 onClick={handleRevealScene}>
@@ -1327,6 +1551,8 @@ const GameTable = () => {
                             </button>
                         )}
                     </div>
+                        )}
+                    </>
                 )}
 
                 {/* Canvas area */}
@@ -1345,11 +1571,14 @@ const GameTable = () => {
                             >
                                 {/* Layer 1 — background images */}
                                 <div style={{ ...transformStyle, zIndex: 1, pointerEvents: 'none' }}>
-                                    {objects.filter(o => o.type === 'image').map((obj) => (
+                                    {objects.filter(o => o.type === 'image' && (isMaster || !o.hidden)).map((obj) => (
                                         <div key={obj.id} style={{
                                             position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
-                                            border: selectedId === obj.id ? '2px solid #ffc400' : '1px solid #3a2e1e',
+                                            border: '1px solid #3a2e1e',
+                                            outline: selectedId === obj.id ? '2px solid #ffc400' : 'none',
+                                            outlineOffset: '1px',
                                             borderRadius: '4px', overflow: 'hidden',
+                                            opacity: obj.hidden ? 0.35 : 1,
                                         }}>
                                             {obj.src && <img src={obj.src} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
                                             {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
@@ -1361,7 +1590,7 @@ const GameTable = () => {
                                 <GridOverlay camera={camera} grid={grid} viewportRef={viewportRef} zIndex={2} />
 
                                 {/* Layer 3 — tokens */}
-                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : fogMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={wallMode ? undefined : onMouseDown}>
+                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : fogMode ? 'crosshair' : rulerMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={wallMode ? undefined : onMouseDown}>
                                     {objects
                                         .filter(obj => isMaster || !obj.hidden)
                                         .map((obj) => {
@@ -1373,17 +1602,17 @@ const GameTable = () => {
                                         const activeInitTokenId = initiativeList.find(e => e.id === initiativeTurnId)?.token_id ?? null;
                                         const isActiveTurn = obj.type === 'token' && activeInitTokenId !== null && obj.id === activeInitTokenId;
                                         return (
-                                            <div key={obj.id} style={{
+                                            <div key={obj.id} data-token="1" style={{
                                                 position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
                                                 overflow: 'visible',
                                                 cursor: obj.locked ? 'not-allowed' : 'grab',
                                                 opacity: obj.hidden ? 0.35 : 1,
                                                 pointerEvents: obj.type === 'image' ? 'none' : 'auto',
-                                            }}>
+                                                }}>
                                                 {/* The visual circle / rect */}
                                                 <div style={{
                                                     width: '100%', height: '100%',
-                                                    border: selectedId === obj.id ? '2px solid #ffc400' : isActiveTurn ? '2px solid #00e5ff' : '1px solid rgba(58,46,30,0)',
+                                                    border: selectedId === obj.id ? '2px solid #ffc400' : isActiveTurn ? '2px solid #00e5ff' : '2px solid transparent',
                                                     borderRadius: obj.type === 'token' ? '50%' : '4px',
                                                     overflow: 'hidden',
                                                     backgroundColor: obj.type === 'token' ? '#2a1f00' : 'transparent',
@@ -1404,6 +1633,17 @@ const GameTable = () => {
                                                 {hpPct !== null && (
                                                     <div style={{ position: 'absolute', top: 'calc(105% + 7px)', left: 0, width: '100%', textAlign: 'center', fontSize: 9, color: '#aaa', pointerEvents: 'none' }}>
                                                         {obj.hp_current}/{obj.hp_max}
+                                                    </div>
+                                                )}
+                                                {/* Condition badges */}
+                                                {obj.type === 'token' && (obj.conditions || []).length > 0 && (
+                                                    <div style={{ position: 'absolute', bottom: '105%', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, pointerEvents: 'none', width: 'max-content', maxWidth: 150 }}>
+                                                        {(obj.conditions || []).map(cid => {
+                                                            const c = CONDITIONS.find(c => c.id === cid);
+                                                            return c ? (
+                                                                <span key={cid} style={{ fontSize: 9, lineHeight: 1, background: 'rgba(20,8,0,0.88)', border: '1px solid #c8a030', color: '#ffc400', borderRadius: 3, padding: '2px 4px', whiteSpace: 'nowrap', fontWeight: 600, letterSpacing: 0.3 }}>{c.label}</span>
+                                                            ) : null;
+                                                        })}
                                                     </div>
                                                 )}
                                                 {/* Status badges */}
@@ -1439,6 +1679,33 @@ const GameTable = () => {
                                         </div>
                                     ))}
                                 </div>
+
+                                {/* Layer 6 — ruler overlay */}
+                                {rulerMode && rulerStart && rulerEnd && (() => {
+                                    const sx = rulerStart.x * camera.zoom + camera.x;
+                                    const sy = rulerStart.y * camera.zoom + camera.y;
+                                    const ex = rulerEnd.x * camera.zoom + camera.x;
+                                    const ey = rulerEnd.y * camera.zoom + camera.y;
+                                    const dx = rulerEnd.x - rulerStart.x;
+                                    const dy = rulerEnd.y - rulerStart.y;
+                                    const distPx = Math.sqrt(dx * dx + dy * dy);
+                                    const cellSize = grid.size || 60;
+                                    const cells = Math.round(distPx / cellSize * 10) / 10;
+                                    const ft = Math.round(cells * 5);
+                                    const mx = (sx + ex) / 2;
+                                    const my = (sy + ey) / 2;
+                                    return (
+                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 6, pointerEvents: 'none', overflow: 'visible' }}>
+                                            <line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#64b5f6" strokeWidth={2} strokeDasharray="8 4" />
+                                            <circle cx={sx} cy={sy} r={5} fill="#64b5f6" />
+                                            <circle cx={ex} cy={ey} r={5} fill="#64b5f6" />
+                                            <text x={mx} y={my - 10} textAnchor="middle" fontSize={13} fontWeight="bold"
+                                                stroke="#000" strokeWidth={3} paintOrder="stroke" fill="#e3f2fd">
+                                                {cells} кл · {ft} ft
+                                            </text>
+                                        </svg>
+                                    );
+                                })()}
                             </div>
 
                             {/* Toolbar */}
@@ -1454,7 +1721,7 @@ const GameTable = () => {
 
                                     <div style={{ position: 'relative' }}>
                                         <button
-                                            style={{ ...toolBtnStyle, color: grid.enabled ? '#ffc400' : '#666', borderColor: grid.enabled ? '#ffc400' : '#3a2e1e' }}
+                                            style={{ ...toolBtnStyle, color: grid.enabled ? '#ffc400' : '#888', borderColor: grid.enabled ? '#ffc400' : '#3a2e1e', backgroundColor: showGridPanel ? '#2a1700' : 'transparent' }}
                                             onClick={() => setShowGridPanel(p => !p)}
                                         >⊞ Grid {grid.snap ? '📌' : ''}</button>
                                         {showGridPanel && (
@@ -1463,40 +1730,46 @@ const GameTable = () => {
                                     </div>
 
                                     <button
-                                        style={{ ...toolBtnStyle, color: fogMode ? '#ffc400' : '#e0d6c8', borderColor: fogMode ? '#ffc400' : '#3a2e1e', backgroundColor: fogMode ? '#2a1f00' : 'transparent' }}
+                                        style={{ ...toolBtnStyle, color: fogMode ? '#ffc400' : '#ccc', borderColor: fogMode ? '#ffc400' : '#3a2e1e', backgroundColor: fogMode ? '#2a1700' : 'transparent', fontWeight: fogMode ? '600' : 'normal' }}
                                         onClick={() => { setFogMode(p => !p); setWallMode(false); }}
                                         title="Намалювати туман (клік+тягни)"
                                     >🌫 Fog</button>
-                                    {fogZones.length > 0 && (
+                                    {fogMode && fogZones.length > 0 && (
                                         <button
-                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#e57373' }}
+                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#c0392b', fontSize: '11px' }}
                                             onClick={handleClearFog}
                                             title="Очистити весь туман"
-                                        >✕ Clear Fog</button>
+                                        >✕ Fog</button>
                                     )}
 
                                     <button
-                                        style={{ ...toolBtnStyle, color: wallMode ? '#ff6b35' : '#e0d6c8', borderColor: wallMode ? '#ff6b35' : '#3a2e1e', backgroundColor: wallMode ? '#200f00' : 'transparent' }}
+                                        style={{ ...toolBtnStyle, color: wallMode ? '#ff6b35' : '#ccc', borderColor: wallMode ? '#ff6b35' : '#3a2e1e', backgroundColor: wallMode ? '#1a0a00' : 'transparent', fontWeight: wallMode ? '600' : 'normal' }}
                                         onClick={() => { setWallMode(p => !p); setFogMode(false); }}
                                         title="ЛКМ — точка · ПКМ — завершити · Esc — скасувати · Backspace — відмінити"
                                     >🧱 Walls</button>
                                     {wallMode && wallPts.length > 0 && (
-                                        <span style={{ fontSize: '11px', color: '#ff6b35', whiteSpace: 'nowrap' }}>
-                                            {wallPts.length} pts · ПКМ щоб завершити
+                                        <span style={{ fontSize: '11px', color: '#ff6b35', whiteSpace: 'nowrap', opacity: 0.8 }}>
+                                            {wallPts.length} pts
                                         </span>
                                     )}
-                                    {walls.length > 0 && (
+                                    {wallMode && walls.length > 0 && (
                                         <button
-                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#e57373' }}
+                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#c0392b', fontSize: '11px' }}
                                             onClick={handleClearWalls}
                                             title="Очистити всі стіни"
-                                        >✕ Clear Walls</button>
+                                        >✕ Walls</button>
                                     )}
 
-                                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px', alignItems: 'center' }}>
-                                        <button style={toolBtnStyle} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}>＋</button>
-                                        <button style={toolBtnStyle} onClick={resetCamera}>Reset</button>
-                                        <button style={toolBtnStyle} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 0.8, ZOOM_MIN, ZOOM_MAX) }))}>－</button>
+                                    <button
+                                        style={{ ...toolBtnStyle, color: rulerMode ? '#64b5f6' : '#ccc', borderColor: rulerMode ? '#64b5f6' : '#3a2e1e', backgroundColor: rulerMode ? '#001a2a' : 'transparent', fontWeight: rulerMode ? '600' : 'normal' }}
+                                        onClick={() => { setRulerMode(p => !p); setRulerStart(null); setRulerEnd(null); setFogMode(false); setWallMode(false); }}
+                                        title="Лінійка — клік і тягни для вимірювання відстані"
+                                    >📏 Ruler</button>
+
+                                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}>+</button>
+                                        <button style={{ ...toolBtnStyle, fontSize: '11px', color: '#888' }} onClick={resetCamera}>Reset</button>
+                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 0.8, ZOOM_MIN, ZOOM_MAX) }))}>-</button>
                                     </div>
                                 </div>
                             )}
@@ -1505,24 +1778,69 @@ const GameTable = () => {
                 </div>
 
                 {/* Right panel */}
-                <div style={rightPanelStyle}>
+                <div style={rightPanelStyle} className="gt-right-panel">
+
+                    {/* Token Stats — master only, shown when a token is selected */}
+                    {isMaster && selectedId && (() => {
+                        const obj = objects.find(o => o.id === selectedId && o.type === 'token');
+                        if (!obj || obj.character_id) return null; // skip player-linked tokens
+                        const hpPct = obj.hp_max ? Math.max(0, obj.hp_current / obj.hp_max) : null;
+                        const hpColor = hpPct === null ? null : hpPct > 0.5 ? '#4caf50' : hpPct > 0.25 ? '#ff9800' : '#f44336';
+                        return (
+                            <div style={{ padding: '12px', borderBottom: '1px solid #2a2015' }}>
+                                <div style={{ ...panelLabelStyle, marginBottom: 8 }}>🪙 {obj.label || 'Токен'}</div>
+                                <div style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>HP</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                                    <input type="number" value={obj.hp_current ?? ''} placeholder="–"
+                                        onChange={e => handleTokenFieldChange(obj.id, 'hp_current', e.target.value)}
+                                        style={tokenInfoInputStyle} />
+                                    <span style={{ color: '#555' }}>/</span>
+                                    <input type="number" value={obj.hp_max ?? ''} placeholder="–"
+                                        onChange={e => handleTokenFieldChange(obj.id, 'hp_max', e.target.value)}
+                                        style={tokenInfoInputStyle} />
+                                </div>
+                                {hpPct !== null && (
+                                    <div style={{ height: 4, backgroundColor: '#222', borderRadius: 2, overflow: 'hidden', marginBottom: 8 }}>
+                                        <div style={{ width: `${hpPct * 100}%`, height: '100%', backgroundColor: hpColor, transition: 'width 0.3s' }} />
+                                    </div>
+                                )}
+                                <div style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>Нотатки</div>
+                                <textarea
+                                    value={obj.notes ?? ''}
+                                    onChange={e => handleTokenFieldChange(obj.id, 'notes', e.target.value)}
+                                    placeholder="AC, атака, пасивне сприйняття..."
+                                    style={{ width: '100%', height: 68, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 11, padding: '5px 7px', outline: 'none' }}
+                                />
+                            </div>
+                        );
+                    })()}
+
                     <div style={diceSectionStyle}>
-                        <div style={panelLabelStyle}>🎲 Dice Roller</div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: diceOpen ? '10px' : 0 }} onClick={() => setDiceOpen(p => !p)}>
+                            <span>🎲 Dice Roller</span>
+                            <span style={{ fontSize: 9, opacity: 0.5 }}>{diceOpen ? '▲' : '▼'}</span>
+                        </div>
+                        {diceOpen && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
                             {DICE_TYPES.map((sides) => (
-                                <button key={sides} style={diceBtnStyle} onClick={() => handleRoll(sides)}>d{sides}</button>
+                                <button key={sides} className="gt-dice-btn" style={sides === 100 ? { ...diceBtnStyle, gridColumn: '1 / -1' } : diceBtnStyle} onClick={() => handleRoll(sides)}>d{sides}</button>
                             ))}
                         </div>
+                        )}
                     </div>
 
                     {/* Music Player */}
                     <div style={musicSectionStyle}>
-                        <div style={panelLabelStyle}>🎵 Музика</div>
+                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: musicOpen ? '10px' : 0 }} onClick={() => setMusicOpen(p => !p)}>
+                            <span>🎵 Музика</span>
+                            <span style={{ fontSize: 9, opacity: 0.5 }}>{musicOpen ? '▲' : '▼'}</span>
+                        </div>
+                        {musicOpen && (<>
 
                         {/* Track list */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 5 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 }}>
                             {music.tracks.length === 0 && (
-                                <p style={{ color: '#555', fontSize: 10, textAlign: 'center', margin: '2px 0' }}>
+                                <p style={{ color: '#555', fontSize: 11, textAlign: 'center', margin: '4px 0' }}>
                                     {isMaster ? 'Додай треки нижче' : 'Треків поки немає'}
                                 </p>
                             )}
@@ -1530,20 +1848,20 @@ const GameTable = () => {
                                 const isActive = track.id === music.current_id;
                                 return (
                                     <div key={track.id} style={{
-                                        display: 'flex', alignItems: 'center', gap: 3,
-                                        padding: '3px 6px', borderRadius: 4,
-                                        backgroundColor: isActive ? '#2a1f00' : '#0d0d0d',
+                                        display: 'flex', alignItems: 'center', gap: 6,
+                                        padding: '5px 8px', borderRadius: 5,
+                                        backgroundColor: isActive ? '#2a1700' : '#0d0d0d',
                                         border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
                                         cursor: isMaster ? 'pointer' : 'default',
                                     }} onClick={() => isMaster && handlePlayTrack(track.id)}>
-                                        <span style={{ fontSize: 9, color: isActive ? '#ffc400' : '#888', flexShrink: 0 }}>
+                                        <span style={{ fontSize: 11, color: isActive ? '#ffc400' : '#555', flexShrink: 0, width: 12, textAlign: 'center' }}>
                                             {isActive ? (music.is_playing ? '▶' : '⏸') : '○'}
                                         </span>
-                                        <span style={{ flex: 1, fontSize: 10, color: isActive ? '#ffc400' : '#aaa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={track.title}>
+                                        <span style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#aaa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={track.title}>
                                             {track.title}
                                         </span>
                                         {isMaster && (
-                                            <button onClick={(e) => { e.stopPropagation(); handleDeleteTrack(track.id); }} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 11, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
+                                            <button onClick={(e) => { e.stopPropagation(); handleDeleteTrack(track.id); }} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 14, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
                                         )}
                                     </div>
                                 );
@@ -1584,11 +1902,16 @@ const GameTable = () => {
                             />
                             <span style={{ fontSize: 9, color: '#555', width: 24, textAlign: 'right', flexShrink: 0 }}>{volume}%</span>
                         </div>
+                        </>)}
                     </div>
 
                     {/* Players section */}
                     <div style={playersSectionStyle}>
-                        <div style={panelLabelStyle}>👥 Гравці</div>
+                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: playersOpen ? '10px' : 0 }} onClick={() => setPlayersOpen(p => !p)}>
+                            <span>👥 Гравці</span>
+                            <span style={{ fontSize: 9, opacity: 0.5 }}>{playersOpen ? '▲' : '▼'}</span>
+                        </div>
+                        {playersOpen && (<>
                         {sessionPlayers.length === 0 && (
                             <p style={{ color: '#555', fontSize: '11px', textAlign: 'center' }}>Ще немає гравців</p>
                         )}
@@ -1645,28 +1968,24 @@ const GameTable = () => {
                                 </div>
                             );
                         })}
+                        </>)}
                     </div>
 
-                    {/* Initiative tracker */}
-                    {(isMaster || initiativeVisible) && (
+                    {/* Initiative tracker — DM only */}
+                    {isMaster && (
                         <div style={initiativeSectionStyle}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                                <span style={{ color: '#888', fontSize: '11px', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                                    ⚔ Ініціатива{initiativeList.length > 0 ? ` · R${initiativeRound}` : ''}
-                                </span>
-                                {isMaster && (
-                                    <div style={{ display: 'flex', gap: 3 }}>
-                                        <button style={initSmallBtn} onClick={handleToggleInitVisible} title={initiativeVisible ? 'Приховати від гравців' : 'Показати гравцям'}>
-                                            {initiativeVisible ? '👁' : '🙈'}
-                                        </button>
-                                        {initiativeList.length > 0 && (
-                                            <button style={initSmallBtn} onClick={handleClearInitiative} title="Очистити список">✕</button>
-                                        )}
-                                    </div>
-                                )}
+                            <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: initiativeOpen ? 8 : 0 }} onClick={() => setInitiativeOpen(p => !p)}>
+                                <span>⚔ Ініціатива{initiativeList.length > 0 ? ` · R${initiativeRound}` : ''}</span>
+                                <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+                                    {initiativeList.length > 0 && initiativeOpen && (
+                                        <button style={initSmallBtn} onClick={e => { e.stopPropagation(); handleClearInitiative(); }} title="Очистити список">✕</button>
+                                    )}
+                                    <span style={{ fontSize: 9, opacity: 0.5 }}>{initiativeOpen ? '▲' : '▼'}</span>
+                                </div>
                             </div>
+                            {initiativeOpen && (<>
 
-                            {initiativeList.length === 0 && isMaster && (
+                            {initiativeList.length === 0 && (
                                 <p style={{ color: '#555', fontSize: '10px', textAlign: 'center', margin: '4px 0 6px' }}>Список порожній</p>
                             )}
 
@@ -1745,27 +2064,35 @@ const GameTable = () => {
                                     </div>
                                 </div>
                             )}
-                            {isMaster && initiativeList.length > 0 && (
+                            {initiativeList.length > 0 && (
                                 <button
                                     style={{ ...initSmallBtn, width: '100%', marginTop: 5, color: '#ffc400', borderColor: '#5e3a03' }}
                                     onClick={handleNextTurn}
                                 >▶ Наступний хід</button>
                             )}
+                            </>)}
                         </div>
                     )}
 
                     <div style={logSectionStyle}>
-                        <div style={panelLabelStyle}>📜 Roll Log</div>
-                        <div style={logListStyle}>
+                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 }} onClick={() => setLogOpen(p => !p)}>
+                            <span>📜 Roll Log</span>
+                            <span style={{ fontSize: 9, opacity: 0.5 }}>{logOpen ? '▲' : '▼'}</span>
+                        </div>
+                        {logOpen && (
+                        <div style={{ ...logListStyle, marginTop: 8 }}>
                             {diceLog.length === 0 && <p style={{ color: '#555', fontSize: '12px', textAlign: 'center', marginTop: '20px' }}>No rolls yet</p>}
                             {diceLog.map((entry, i) => (
                                 <div key={i} style={logEntryStyle}>
-                                    <span style={{ color: '#888', fontSize: '11px' }}>{entry.time}</span>
-                                    <span style={{ color: '#e0d6c8' }}>{entry.user}</span>
-                                    <span style={{ color: '#ffc400', fontWeight: 'bold' }}>{entry.dice} = {entry.result}</span>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <span style={{ color: '#ccc', fontSize: '12px', fontWeight: '500' }}>{entry.user}</span>
+                                        <span style={{ color: '#555', fontSize: '10px' }}>{entry.time}</span>
+                                    </div>
+                                    <span style={{ color: '#ffc400', fontWeight: 'bold', fontSize: '13px' }}>{entry.dice} → {entry.result}</span>
                                 </div>
                             ))}
                         </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -1779,14 +2106,14 @@ const GameTable = () => {
                 onMouseDown={e => e.stopPropagation()}
                 style={{
                     position: 'fixed',
-                    top: Math.min(contextMenu.screenY, window.innerHeight - 200),
-                    left: Math.min(contextMenu.screenX, window.innerWidth - 180),
+                    top: Math.min(contextMenu.screenY, window.innerHeight - 320),
+                    left: Math.min(contextMenu.screenX, window.innerWidth - 210),
                     zIndex: 9999,
                     background: '#1a1208',
                     border: '1px solid #5e3a03',
                     borderRadius: 8,
                     padding: '4px 0',
-                    minWidth: 170,
+                    minWidth: 200,
                     boxShadow: '0 6px 24px rgba(0,0,0,0.85)',
                     userSelect: 'none',
                 }}
@@ -1803,6 +2130,7 @@ const GameTable = () => {
                     </>
                 ) : (() => {
                     const obj = objects.find(o => o.id === contextMenu.objectId);
+                    const objConds = obj?.conditions || [];
                     return (
                         <>
                             <CtxItem icon="🗑️" label="Видалити" onClick={handleCtxDelete} danger />
@@ -1817,10 +2145,27 @@ const GameTable = () => {
                                 label={obj?.hidden ? 'Показати' : 'Сховати'}
                                 onClick={handleCtxToggleHide}
                             />
-                            {contextMenu.type === 'token' && (
+                            <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
+                            <CtxItem icon="📋" label="Копіювати" onClick={handleCtxCopy} />
+                            {obj?.type === 'token' && (
                                 <>
                                     <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
-                                    <CtxItem icon="📋" label="Копіювати" onClick={handleCtxCopy} />
+                                    <div style={{ padding: '2px 10px 4px', fontSize: 10, color: '#888', letterSpacing: 1 }}>УМОВИ</div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, padding: '0 6px 6px' }}>
+                                        {CONDITIONS.map(c => (
+                                            <button key={c.id}
+                                                onClick={() => handleCtxToggleCondition(c.id)}
+                                                style={{
+                                                    background: objConds.includes(c.id) ? '#2a1a00' : 'transparent',
+                                                    border: `1px solid ${objConds.includes(c.id) ? '#c8a030' : '#3a2e1e'}`,
+                                                    color: objConds.includes(c.id) ? '#ffc400' : '#aaa',
+                                                    borderRadius: 4, padding: '3px 5px', fontSize: 10,
+                                                    cursor: 'pointer', textAlign: 'left', display: 'flex',
+                                                    alignItems: 'center', gap: 3,
+                                                }}
+                                            >{c.icon} {c.label}</button>
+                                        ))}
+                                    </div>
                                 </>
                             )}
                         </>
@@ -1829,111 +2174,47 @@ const GameTable = () => {
             </div>
         )}
 
-        {/* Token Info Panel — master only, appears when a token is selected */}
-        {isMaster && selectedId && !contextMenu && (() => {
-            const obj = objects.find(o => o.id === selectedId && o.type === 'token');
-            if (!obj) return null;
-            const rect = viewportRef.current?.getBoundingClientRect();
-            if (!rect) return null;
-            const sx = rect.left + obj.x * camera.zoom + camera.x;
-            const sy = rect.top  + obj.y * camera.zoom + camera.y;
-            const sw = obj.w * camera.zoom;
-            const panelW = 200;
-            const left = sx + sw + 8 + panelW > window.innerWidth ? sx - panelW - 8 : sx + sw + 8;
-            return (
-                <div
-                    onMouseDown={e => e.stopPropagation()}
-                    style={{
-                        position: 'fixed',
-                        left: Math.max(8, left),
-                        top: Math.max(8, Math.min(sy, window.innerHeight - 240)),
-                        width: panelW,
-                        background: '#1a1208',
-                        border: '1px solid #5e3a03',
-                        borderRadius: 8,
-                        padding: '12px',
-                        zIndex: 9998,
-                        boxShadow: '0 6px 24px rgba(0,0,0,0.85)',
-                        pointerEvents: 'auto',
-                    }}
-                >
-                    <div style={{ color: '#ffc400', fontSize: 13, fontWeight: 'bold', marginBottom: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {obj.label || 'Токен'}
-                    </div>
-                    <div style={{ color: '#888', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>HP</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-                        <input
-                            type="number"
-                            value={obj.hp_current ?? ''}
-                            placeholder="–"
-                            onChange={e => handleTokenFieldChange(obj.id, 'hp_current', e.target.value)}
-                            style={tokenInfoInputStyle}
-                        />
-                        <span style={{ color: '#555' }}>/</span>
-                        <input
-                            type="number"
-                            value={obj.hp_max ?? ''}
-                            placeholder="–"
-                            onChange={e => handleTokenFieldChange(obj.id, 'hp_max', e.target.value)}
-                            style={tokenInfoInputStyle}
-                        />
-                    </div>
-                    <div style={{ color: '#888', fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>Нотатки</div>
-                    <textarea
-                        value={obj.notes ?? ''}
-                        onChange={e => handleTokenFieldChange(obj.id, 'notes', e.target.value)}
-                        placeholder="AC, атака, пасивне сприйняття..."
-                        style={{
-                            width: '100%', height: 80, resize: 'vertical',
-                            boxSizing: 'border-box', fontFamily: 'inherit',
-                            background: '#0d0d0d', border: '1px solid #3a2e1e',
-                            borderRadius: 4, color: '#e0d6c8', fontSize: 12,
-                            padding: '6px 8px', outline: 'none',
-                        }}
-                    />
-                </div>
-            );
-        })()}
-        </>
+</>
     );
 };
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const wrapperStyle       = { display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#0d0d0d', color: '#e0d6c8', overflow: 'hidden' };
-const topBarStyle        = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 20px', backgroundColor: '#1a1510', borderBottom: '1px solid #3a2e1e', flexShrink: 0 };
-const sessionCodeStyle   = { backgroundColor: '#1a1510', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '4px 12px', color: '#ffc400', letterSpacing: '3px', fontSize: '14px' };
-const dmBadgeStyle       = { fontSize: '11px', color: '#ffc400', backgroundColor: '#2a1f00', padding: '2px 8px', borderRadius: '4px' };
+const topBarStyle        = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 18px', backgroundColor: '#141210', borderBottom: '1px solid #3a2515', flexShrink: 0, minHeight: 46 };
+const sessionCodeStyle   = { backgroundColor: '#0d0d0d', border: '1px solid #5e3a03', borderRadius: '6px', padding: '3px 10px', color: '#ffc400', letterSpacing: '3px', fontSize: '13px', fontFamily: 'monospace' };
+const dmBadgeStyle       = { fontSize: '11px', color: '#ffc400', backgroundColor: '#2a1700', border: '1px solid #5e3a03', padding: '2px 8px', borderRadius: '4px', letterSpacing: '0.5px' };
 const mainAreaStyle      = { display: 'flex', flex: 1, overflow: 'hidden' };
-const scenesPanelStyle   = { width: '160px', display: 'flex', flexDirection: 'column', borderRight: '1px solid #3a2e1e', backgroundColor: '#1a1510', padding: '12px 8px', gap: '6px', flexShrink: 0, overflowY: 'auto' };
-const sceneItemStyle     = { display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #3a2e1e', cursor: 'pointer' };
-const sceneDeleteBtnStyle= { background: 'none', border: 'none', color: '#555', cursor: 'pointer', fontSize: '14px', lineHeight: 1, padding: '0 2px', flexShrink: 0 };
-const addSceneBtnStyle   = { backgroundColor: 'transparent', color: '#888', border: '1px dashed #3a2e1e', borderRadius: '6px', padding: '6px', cursor: 'pointer', fontSize: '12px', textAlign: 'center', marginTop: '4px' };
+const scenesToggleBtnStyle = { width: 18, flexShrink: 0, background: '#141210', border: 'none', borderRight: '1px solid #3a2515', color: '#5e3a03', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, padding: 0, transition: 'color 0.15s' };
+const scenesPanelStyle   = { width: '175px', display: 'flex', flexDirection: 'column', borderRight: '1px solid #3a2515', backgroundColor: '#141210', padding: '12px 8px', gap: '5px', flexShrink: 0, overflowY: 'auto' };
+const sceneItemStyle     = { display: 'flex', alignItems: 'center', gap: '4px', padding: '7px 9px', borderRadius: '6px', border: '1px solid #3a2e1e', cursor: 'pointer', transition: 'all 0.12s' };
+const sceneDeleteBtnStyle= { background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: '16px', lineHeight: 1, padding: '0 2px', flexShrink: 0, transition: 'color 0.1s' };
+const addSceneBtnStyle   = { backgroundColor: 'transparent', color: '#666', border: '1px dashed #3a2515', borderRadius: '6px', padding: '7px', cursor: 'pointer', fontSize: '12px', textAlign: 'center', marginTop: '2px', transition: 'all 0.12s' };
 const renameInputStyle   = { flex: 1, background: 'transparent', border: 'none', color: '#ffc400', fontSize: '12px', outline: 'none', width: '100%' };
 const canvasWrapperStyle = { display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' };
-const viewportStyle      = { flex: 1, overflow: 'hidden', position: 'relative', backgroundColor: '#111' };
+const viewportStyle      = { flex: 1, overflow: 'hidden', position: 'relative', backgroundColor: '#0e0b08' };
 const tokenLabelStyle    = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffc400', fontSize: '11px', textAlign: 'center', padding: '4px' };
-const resizeHandleStyle  = { position: 'absolute', right: 0, bottom: 0, width: '10px', height: '10px', backgroundColor: '#ffc400', cursor: 'nwse-resize' };
-const toolbarStyle       = { display: 'flex', gap: '8px', padding: '10px 16px', backgroundColor: '#1a1510', borderTop: '1px solid #3a2e1e', flexShrink: 0, alignItems: 'center' };
-const rightPanelStyle    = { width: '200px', display: 'flex', flexDirection: 'column', borderLeft: '1px solid #3a2e1e', backgroundColor: '#1a1510', flexShrink: 0 };
-const diceSectionStyle   = { padding: '12px', borderBottom: '1px solid #3a2e1e' };
-const logSectionStyle    = { flex: 1, padding: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden' };
-const logListStyle       = { flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' };
-const panelLabelStyle    = { color: '#888', fontSize: '11px', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '8px' };
-const logEntryStyle      = { display: 'flex', flexDirection: 'column', gap: '2px', padding: '6px 8px', backgroundColor: '#0d0d0d', borderRadius: '6px', fontSize: '12px' };
-const diceBtnStyle       = { backgroundColor: '#0d0d0d', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' };
-const toolBtnStyle       = { backgroundColor: 'transparent', color: '#e0d6c8', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '6px 12px', cursor: 'pointer', fontSize: '13px' };
-const btnDangerStyle     = { backgroundColor: 'transparent', color: '#e57373', border: '1px solid #e57373', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer', fontSize: '13px' };
-const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', border: '1px solid #81c784', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer', fontSize: '13px' };
+const resizeHandleStyle  = { position: 'absolute', right: 0, bottom: 0, width: '10px', height: '10px', backgroundColor: '#ffc400', cursor: 'nwse-resize', borderRadius: '2px 0 2px 0' };
+const toolbarStyle       = { display: 'flex', gap: '6px', padding: '8px 14px', backgroundColor: '#141210', borderTop: '1px solid #3a2515', flexShrink: 0, alignItems: 'center', minHeight: 50 };
+const rightPanelStyle    = { width: '258px', display: 'flex', flexDirection: 'column', borderLeft: '1px solid #3a2515', backgroundColor: '#141210', flexShrink: 0, overflowY: 'auto' };
+const diceSectionStyle   = { padding: '14px 12px', borderBottom: '1px solid #2a2015' };
+const logSectionStyle    = { padding: '12px', display: 'flex', flexDirection: 'column', minHeight: 160 };
+const logListStyle       = { overflowY: 'auto', maxHeight: 200, display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px' };
+const panelLabelStyle    = { color: '#c8a030', fontSize: '10px', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '10px', paddingBottom: '6px', borderBottom: '1px solid #2a2015', fontWeight: '700' };
+const logEntryStyle      = { display: 'flex', flexDirection: 'column', gap: '2px', padding: '7px 10px', backgroundColor: '#0d0d0d', borderRadius: '6px', fontSize: '12px', border: '1px solid #1e1a12' };
+const diceBtnStyle       = { backgroundColor: '#0f0d0a', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '9px 4px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', textAlign: 'center', letterSpacing: '0.3px' };
+const toolBtnStyle       = { backgroundColor: 'transparent', color: '#ccc', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '7px 13px', cursor: 'pointer', fontSize: '12px', transition: 'all 0.12s', letterSpacing: '0.3px' };
+const btnDangerStyle     = { backgroundColor: 'transparent', color: '#e57373', border: '1px solid #e57373', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer', fontSize: '13px', transition: 'all 0.12s' };
+const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', border: '1px solid #81c784', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer', fontSize: '13px', transition: 'all 0.12s' };
 
-const musicSectionStyle    = { padding: '8px 12px', borderBottom: '1px solid #3a2e1e' };
-const playersSectionStyle  = { padding: '10px 12px', borderBottom: '1px solid #3a2e1e', display: 'flex', flexDirection: 'column', gap: '6px' };
-const initiativeSectionStyle = { padding: '8px 12px', borderBottom: '1px solid #3a2e1e' };
-const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#888', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4 };
-const initInputStyle     = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 10, padding: '2px 6px', width: '100%', outline: 'none', boxSizing: 'border-box' };
+const musicSectionStyle    = { padding: '12px', borderBottom: '1px solid #2a2015' };
+const playersSectionStyle  = { padding: '12px', borderBottom: '1px solid #2a2015', display: 'flex', flexDirection: 'column', gap: '6px' };
+const initiativeSectionStyle = { padding: '12px', borderBottom: '1px solid #2a2015' };
+const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#999', cursor: 'pointer', fontSize: 11, padding: '3px 7px', lineHeight: 1.4, transition: 'all 0.1s' };
+const initInputStyle     = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 11, padding: '3px 7px', width: '100%', outline: 'none', boxSizing: 'border-box' };
 const tokenInfoInputStyle = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '4px 6px', outline: 'none', width: '100%', boxSizing: 'border-box' };
-const playerCardStyle     = { display: 'flex', alignItems: 'center', gap: '6px', padding: '5px', borderRadius: '6px', backgroundColor: '#0d0d0d' };
-const playerAvatarStyle   = { width: '28px', height: '28px', borderRadius: '50%', overflow: 'hidden', backgroundColor: '#2a1f00', border: '1px solid #3a2e1e', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
-const genTokenBtnStyle    = { background: 'none', border: '1px solid #5e3a03', borderRadius: '4px', color: '#ffc400', cursor: 'pointer', fontSize: '12px', padding: '2px 5px', flexShrink: 0, lineHeight: 1.2 };
+const playerCardStyle     = { display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 8px', borderRadius: '6px', backgroundColor: '#0d0d0d', border: '1px solid #1e1a12' };
+const playerAvatarStyle   = { width: '30px', height: '30px', borderRadius: '50%', overflow: 'hidden', backgroundColor: '#2a1700', border: '1px solid #5e3a03', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
+const genTokenBtnStyle    = { background: 'none', border: '1px solid #5e3a03', borderRadius: '4px', color: '#ffc400', cursor: 'pointer', fontSize: '12px', padding: '3px 6px', flexShrink: 0, lineHeight: 1.2, transition: 'all 0.1s' };
 
 const splashStyle      = { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0a0805', backgroundImage: 'radial-gradient(ellipse at center, #1a1005 0%, #0a0805 70%)' };
 const splashInnerStyle = { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' };
@@ -1943,11 +2224,29 @@ const splashTextStyle  = { color: '#888', fontSize: '14px', letterSpacing: '2px'
 const splashDotsStyle  = { display: 'flex', gap: '8px' };
 const dotStyle = (i) => ({ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ffc400', animation: `blink 1.2s ease-in-out ${i * 0.2}s infinite` });
 
-// Inject keyframes once, safely
+// Inject keyframes and UI styles once, safely
 if (typeof document !== 'undefined' && !document.getElementById('game-table-keyframes')) {
     const s = document.createElement('style');
     s.id = 'game-table-keyframes';
-    s.textContent = `@keyframes pulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.1);opacity:1}}@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}`;
+    s.textContent = `
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.1);opacity:1}}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+
+.gt-dice-btn:hover{background:#2a1700!important;border-color:#ffc400!important;box-shadow:0 0 10px rgba(255,196,0,0.25)!important;transform:translateY(-1px);}
+.gt-dice-btn:active{transform:translateY(0)!important;box-shadow:none!important;}
+
+.gt-right-panel::-webkit-scrollbar{width:4px;}
+.gt-right-panel::-webkit-scrollbar-track{background:#0d0d0d;}
+.gt-right-panel::-webkit-scrollbar-thumb{background:#3a2e1e;border-radius:2px;}
+.gt-right-panel::-webkit-scrollbar-thumb:hover{background:#5e3a03;}
+
+.gt-scene-item:hover{background:#1a1400!important;border-color:#5e3a03!important;}
+.gt-scene-del:hover{color:#e57373!important;}
+.gt-add-scene:hover{color:#ffc400!important;border-color:#5e3a03!important;}
+.gt-scenes-toggle:hover{color:#ffc400!important;background:#1a1510!important;}
+
+button[class="gt-dice-btn"]{transition:all .12s ease;}
+`;
     document.head.appendChild(s);
 }
 

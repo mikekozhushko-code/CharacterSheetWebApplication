@@ -55,6 +55,7 @@ class TableConsumer(AsyncWebsocketConsumer):
         payload  = data.get('payload', {})
 
         handlers = {
+            'drag_preview':  self.handle_drag_preview,
             'move_token':    self.handle_move_token,
             'add_image':     self.handle_add_image,
             'delete_image':  self.handle_delete_image,
@@ -81,6 +82,14 @@ class TableConsumer(AsyncWebsocketConsumer):
             await handler(payload)
 
     # ── Існуючі handlers ──────────────────────────────────────────────────────
+
+    async def handle_drag_preview(self, payload):
+        # Ephemeral in-flight position — no DB write, not echoed back to sender.
+        await self.channel_layer.group_send(self.room_group, {
+            'type':           'broadcast_except_sender',
+            'sender_channel': self.channel_name,
+            'message':        {'type': 'drag_preview', 'payload': payload},
+        })
 
     async def handle_move_token(self, payload):
         await self.persist_token_move(payload.get('id'), payload.get('x'), payload.get('y'))
@@ -290,6 +299,10 @@ class TableConsumer(AsyncWebsocketConsumer):
 
     async def broadcast(self, event):
         await self.send(text_data=json.dumps(event['message']))
+
+    async def broadcast_except_sender(self, event):
+        if self.channel_name != event['sender_channel']:
+            await self.send(text_data=json.dumps(event['message']))
 
     # ── DB helpers ────────────────────────────────────────────────────────────
 

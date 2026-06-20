@@ -32,9 +32,13 @@ class SessionPlayerSerializer(serializers.ModelSerializer):
 class GameSessionSerializer(serializers.ModelSerializer):
     scenes       = SceneSerializer(many=True, read_only=True)
     active_scene = serializers.PrimaryKeyRelatedField(read_only=True)
+    has_wiki     = serializers.SerializerMethodField()
 
     class Meta:
         model  = GameSession
         fields = ['id', 'code', 'name', 'master', 'players',
-                  'is_active', 'created_at', 'active_scene', 'scenes']
+                  'is_active', 'created_at', 'active_scene', 'scenes', 'has_wiki']
         read_only_fields = ['master', 'code', 'players', 'is_active', 'created_at']
+
+    def get_has_wiki(self, obj):
+        return hasattr(obj, 'wiki_settings')
