@@ -2171,12 +2171,12 @@ const GameTable = () => {
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, paddingLeft: 34 }}>
                                             <span style={{ fontSize: 9, color: '#666' }}>👁 Vision:</span>
                                             <input
-                                                type="number" min="0" max="600" step="30"
-                                                value={linkedToken.vision || 0}
-                                                onChange={(e) => handleUpdateTokenVision(linkedToken.id, Number(e.target.value))}
-                                                style={{ width: 40, background: '#0d0d0d', border: '1px solid #3a2e1e', color: '#ffc400', borderRadius: 3, fontSize: 10, padding: '1px 4px', textAlign: 'center' }}
+                                                type="number" min="0" max="600" step="5"
+                                                value={Math.round((linkedToken.vision || 0) / (grid.size || 60) * 5)}
+                                                onChange={(e) => handleUpdateTokenVision(linkedToken.id, Math.round(Number(e.target.value) / 5 * (grid.size || 60)))}
+                                                style={{ width: 44, background: '#0d0d0d', border: '1px solid #3a2e1e', color: '#ffc400', borderRadius: 3, fontSize: 10, padding: '1px 4px', textAlign: 'center' }}
                                             />
-                                            <span style={{ fontSize: 9, color: '#555' }}>px</span>
+                                            <span style={{ fontSize: 9, color: '#555' }}>ft</span>
                                         </div>
                                     )}
                                 </div>
