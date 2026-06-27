@@ -132,11 +132,24 @@ class TableConsumer(AsyncWebsocketConsumer):
         })
 
     async def handle_roll_dice(self, payload):
-        payload['user'] = self.user.username
+        payload['user'] = await self.get_display_name()
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
             'message': {'type': 'roll_dice', 'payload': payload}
         })
+
+    @database_sync_to_async
+    def get_display_name(self):
+        from .models import SessionPlayer
+        try:
+            sp = SessionPlayer.objects.select_related('character').get(
+                session__code=self.session_code, user=self.user
+            )
+            if sp.character:
+                return sp.character.name
+        except SessionPlayer.DoesNotExist:
+            pass
+        return self.user.username
 
     # ── Нові handlers для сцен ────────────────────────────────────────────────
 
