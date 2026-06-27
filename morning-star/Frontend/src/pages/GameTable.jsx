@@ -23,6 +23,7 @@ async function fetchYouTubeTitle(videoId) {
 const GRID_DEFAULTS     = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
 const WALL_SNAP_PX      = 16;
 const CALENDAR_DEFAULTS = { year: 1490, month: 3, day: 15, hour: 8 };
+const PING_COLORS = ['#ffc400', '#64b5f6', '#81c784', '#ff8a65', '#ba68c8', '#4dd0e1', '#f06292', '#aed581'];
 
 const MOON_PHASES = [
     { icon: '🌑', name: 'Новий місяць'  },
@@ -516,6 +517,11 @@ const GameTable = () => {
     const [rulerMode,   setRulerMode]   = useState(false);
     const [rulerStart,  setRulerStart]  = useState(null); // { x, y } canvas coords
     const [rulerEnd,    setRulerEnd]    = useState(null); // { x, y } canvas coords
+    const [pings,       setPings]       = useState([]);
+
+    const mouseWorldRef   = useRef({ x: 0, y: 0 });
+    const tabDownRef      = useRef(null); // timestamp of Tab keydown
+    const tabRulerRef     = useRef(false); // true if ruler activated via Tab hold
 
     const [condMenuId,  setCondMenuId]  = useState(null); // token id with open conditions submenu
 
@@ -742,6 +748,14 @@ const GameTable = () => {
             case 'update_calendar':
                 setCalendar(prev => ({ ...prev, ...data.payload }));
                 break;
+            case 'ping_map': {
+                const id = Date.now() + Math.random();
+                const ping = { ...data.payload, id, fading: false };
+                setPings(prev => [...prev, ping]);
+                setTimeout(() => setPings(prev => prev.map(p => p.id === id ? { ...p, fading: true } : p)), 4000);
+                setTimeout(() => setPings(prev => prev.filter(p => p.id !== id)), 5000);
+                break;
+            }
             default: break;
         }
     }, []);
@@ -1098,6 +1112,46 @@ const GameTable = () => {
     useEffect(() => {
         if (!rulerMode) { setRulerStart(null); setRulerEnd(null); }
     }, [rulerMode]);
+
+    // Tab: tap → ping, hold → temporary ruler
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key !== 'Tab' || e.repeat) return;
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            e.preventDefault();
+            tabDownRef.current = Date.now();
+            setTimeout(() => {
+                if (tabDownRef.current !== null) {
+                    setRulerMode(true);
+                    setRulerStart(null);
+                    setRulerEnd(null);
+                    tabRulerRef.current = true;
+                }
+            }, 200);
+        };
+        const onKeyUp = (e) => {
+            if (e.key !== 'Tab') return;
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            e.preventDefault();
+            if (tabRulerRef.current) {
+                setRulerMode(false);
+                setRulerStart(null);
+                setRulerEnd(null);
+                tabRulerRef.current = false;
+            } else if (tabDownRef.current !== null) {
+                wsSend('ping_map', { x: mouseWorldRef.current.x, y: mouseWorldRef.current.y });
+            }
+            tabDownRef.current = null;
+        };
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('keyup', onKeyUp);
+        };
+    }, [wsSend]);
 
     // Close context menu on outside click or Escape
     useEffect(() => {
@@ -1525,6 +1579,7 @@ const GameTable = () => {
         }
     };
     const onViewportMouseMove = (e) => {
+        mouseWorldRef.current = toCanvasCoords(e.clientX, e.clientY);
         onPanMove(e);
         if (rulerMode) {
             if (rulerStart) setRulerEnd(toCanvasCoords(e.clientX, e.clientY));
@@ -1913,6 +1968,83 @@ const GameTable = () => {
                                                 stroke="#000" strokeWidth={3} paintOrder="stroke" fill="#e3f2fd">
                                                 {cells} кл · {ft} ft
                                             </text>
+                                        </svg>
+                                    );
+                                })()}
+
+                                {/* Layer 7 — ping overlay */}
+                                {pings.length > 0 && (() => {
+                                    const vw = viewportRef.current?.clientWidth  ?? 800;
+                                    const vh = viewportRef.current?.clientHeight ?? 600;
+                                    const cellSize = grid.size || 60;
+                                    const margin = 44;
+                                    return (
+                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 7, pointerEvents: 'none', overflow: 'hidden' }}>
+                                            {pings.map(ping => {
+                                                const sx = ping.x * camera.zoom + camera.x;
+                                                const sy = ping.y * camera.zoom + camera.y;
+                                                const color = PING_COLORS[Array.from(String(ping.username)).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % PING_COLORS.length, 0)];
+                                                const onScreen = sx >= -10 && sx <= vw + 10 && sy >= -10 && sy <= vh + 10;
+                                                const fadeStyle = { opacity: ping.fading ? 0 : 1, transition: 'opacity 1s' };
+
+                                                if (onScreen) {
+                                                    return (
+                                                        <g key={ping.id} style={fadeStyle}>
+                                                            <circle cx={sx} cy={sy} r="8" fill="none" stroke={color} strokeWidth="2">
+                                                                <animate attributeName="r" from="8" to="44" dur="1.4s" repeatCount="indefinite" />
+                                                                <animate attributeName="opacity" from="0.7" to="0" dur="1.4s" repeatCount="indefinite" />
+                                                            </circle>
+                                                            <circle cx={sx} cy={sy} r="8" fill="none" stroke={color} strokeWidth="2">
+                                                                <animate attributeName="r" from="8" to="44" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
+                                                                <animate attributeName="opacity" from="0.7" to="0" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
+                                                            </circle>
+                                                            <circle cx={sx} cy={sy} r="5" fill={color} opacity="0.95" />
+                                                            <text x={sx} y={sy - 14} textAnchor="middle" fontSize="12" fontWeight="bold"
+                                                                stroke="#000" strokeWidth="3" paintOrder="stroke" fill={color}>
+                                                                {ping.username}
+                                                            </text>
+                                                        </g>
+                                                    );
+                                                } else {
+                                                    // Off-screen: edge arrow
+                                                    const cx = vw / 2, cy = vh / 2;
+                                                    const dx = sx - cx, dy = sy - cy;
+                                                    const absDx = Math.abs(dx), absDy = Math.abs(dy);
+                                                    const availW = cx - margin, availH = cy - margin;
+                                                    let ex, ey;
+                                                    if (absDx < 1 && absDy < 1) { ex = cx; ey = cy; }
+                                                    else if (absDx * availH > absDy * availW) {
+                                                        const s = availW / absDx;
+                                                        ex = cx + dx * s; ey = cy + dy * s;
+                                                    } else {
+                                                        const s = availH / absDy;
+                                                        ex = cx + dx * s; ey = cy + dy * s;
+                                                    }
+                                                    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                                                    const wCx = (cx - camera.x) / camera.zoom;
+                                                    const wCy = (cy - camera.y) / camera.zoom;
+                                                    const distFt = Math.max(
+                                                        Math.round(Math.abs(ping.x - wCx) / cellSize),
+                                                        Math.round(Math.abs(ping.y - wCy) / cellSize)
+                                                    ) * 5;
+                                                    return (
+                                                        <g key={ping.id} style={fadeStyle}>
+                                                            <circle cx={ex} cy={ey} r="20" fill="rgba(0,0,0,0.72)" />
+                                                            <g transform={`translate(${ex},${ey}) rotate(${angle})`}>
+                                                                <polygon points="20,0 -10,-9 -10,9" fill={color} />
+                                                            </g>
+                                                            <text x={ex} y={ey + 32} textAnchor="middle" fontSize="10" fontWeight="bold"
+                                                                stroke="#000" strokeWidth="3" paintOrder="stroke" fill={color}>
+                                                                {ping.username}
+                                                            </text>
+                                                            <text x={ex} y={ey + 43} textAnchor="middle" fontSize="9"
+                                                                stroke="#000" strokeWidth="2" paintOrder="stroke" fill="#aaa">
+                                                                ~{distFt} ft
+                                                            </text>
+                                                        </g>
+                                                    );
+                                                }
+                                            })}
                                         </svg>
                                     );
                                 })()}

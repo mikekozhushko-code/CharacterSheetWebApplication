@@ -77,6 +77,8 @@ class TableConsumer(AsyncWebsocketConsumer):
             'update_music': self.handle_update_music,
             # ── Календар ──
             'update_calendar': self.handle_update_calendar,
+            # ── Пінг ──
+            'ping_map': self.handle_ping_map,
         }
         # character_hp_changed is only sent server→client (from characters/views.py), not client→server
         handler = handlers.get(msg_type)
@@ -129,6 +131,13 @@ class TableConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
             'message': {'type': 'delete_image', 'payload': payload}
+        })
+
+    async def handle_ping_map(self, payload):
+        payload['username'] = await self.get_display_name()
+        await self.channel_layer.group_send(self.room_group, {
+            'type':    'broadcast',
+            'message': {'type': 'ping_map', 'payload': payload}
         })
 
     async def handle_roll_dice(self, payload):
