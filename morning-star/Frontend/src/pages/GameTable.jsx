@@ -543,6 +543,7 @@ const GameTable = () => {
 
     const [showCalPanel,    setShowCalPanel]    = useState(false);
     const [showScenesPanel, setShowScenesPanel] = useState(false);
+    const [showRightPanel,  setShowRightPanel]  = useState(true);
     const [diceOpen,        setDiceOpen]        = useState(true);
     const [musicOpen,       setMusicOpen]       = useState(false);
     const [playersOpen,     setPlayersOpen]     = useState(true);
@@ -1981,8 +1982,16 @@ const GameTable = () => {
                     )}
                 </div>
 
+                {/* Right panel toggle */}
+                <button
+                    className="gt-scenes-toggle"
+                    onClick={() => setShowRightPanel(p => !p)}
+                    style={rightToggleBtnStyle}
+                    title={showRightPanel ? 'Сховати панель' : 'Показати панель'}
+                >{showRightPanel ? '▶' : '◀'}</button>
+
                 {/* Right panel */}
-                <div style={rightPanelStyle} className="gt-right-panel">
+                {showRightPanel && <div style={rightPanelStyle} className="gt-right-panel">
 
                     {/* Token Stats — master only, shown when a token is selected */}
                     {isMaster && selectedId && (() => {
@@ -2298,7 +2307,7 @@ const GameTable = () => {
                         </div>
                         )}
                     </div>
-                </div>
+                </div>}
             </div>
         </div>
         {/* Hidden YouTube player — renders after session loads */}
@@ -2389,6 +2398,7 @@ const sessionCodeStyle   = { backgroundColor: '#0d0d0d', border: '1px solid #5e3
 const dmBadgeStyle       = { fontSize: '11px', color: '#ffc400', backgroundColor: '#2a1700', border: '1px solid #5e3a03', padding: '2px 8px', borderRadius: '4px', letterSpacing: '0.5px' };
 const mainAreaStyle      = { display: 'flex', flex: 1, overflow: 'hidden' };
 const scenesToggleBtnStyle = { width: 18, flexShrink: 0, background: '#141210', border: 'none', borderRight: '1px solid #3a2515', color: '#5e3a03', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, padding: 0, transition: 'color 0.15s' };
+const rightToggleBtnStyle  = { width: 18, flexShrink: 0, background: '#141210', border: 'none', borderLeft: '1px solid #3a2515', color: '#5e3a03', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, padding: 0, transition: 'color 0.15s' };
 const scenesPanelStyle   = { width: '175px', display: 'flex', flexDirection: 'column', borderRight: '1px solid #3a2515', backgroundColor: '#141210', padding: '12px 8px', gap: '5px', flexShrink: 0, overflowY: 'auto' };
 const sceneItemStyle     = { display: 'flex', alignItems: 'center', gap: '4px', padding: '7px 9px', borderRadius: '6px', border: '1px solid #3a2e1e', cursor: 'pointer', transition: 'all 0.12s' };
 const sceneDeleteBtnStyle= { background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: '16px', lineHeight: 1, padding: '0 2px', flexShrink: 0, transition: 'color 0.1s' };
