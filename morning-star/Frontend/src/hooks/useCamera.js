@@ -52,16 +52,40 @@ export const useCamera = (viewportRef, enabled = true) => {
         lastPanPos.current = { x: e.clientX, y: e.clientY };
     }, []);
 
+    const panRAFRef    = useRef(null);
+    const pendingDelta = useRef({ x: 0, y: 0 });
+
     const onPanMove = useCallback((e) => {
         if (!isPanning.current) return;
         const dx = e.clientX - lastPanPos.current.x;
         const dy = e.clientY - lastPanPos.current.y;
         lastPanPos.current = { x: e.clientX, y: e.clientY };
-        setCamera((prev) => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
+        // Accumulate deltas, flush once per animation frame to limit React re-renders
+        pendingDelta.current.x += dx;
+        pendingDelta.current.y += dy;
+        if (!panRAFRef.current) {
+            panRAFRef.current = requestAnimationFrame(() => {
+                const { x, y } = pendingDelta.current;
+                pendingDelta.current = { x: 0, y: 0 };
+                panRAFRef.current = null;
+                setCamera((prev) => ({ ...prev, x: prev.x + x, y: prev.y + y }));
+            });
+        }
     }, []);
 
     const onPanEnd = useCallback((e) => {
-        if (e.button === 1) isPanning.current = false;
+        if (e.button !== 1) return;
+        isPanning.current = false;
+        // Flush any remaining delta immediately on mouse up
+        if (panRAFRef.current) {
+            cancelAnimationFrame(panRAFRef.current);
+            panRAFRef.current = null;
+        }
+        const { x, y } = pendingDelta.current;
+        pendingDelta.current = { x: 0, y: 0 };
+        if (x !== 0 || y !== 0) {
+            setCamera((prev) => ({ ...prev, x: prev.x + x, y: prev.y + y }));
+        }
     }, []);
 
     const resetCamera = useCallback(() => setCamera({ x: 0, y: 0, zoom: 1 }), []);

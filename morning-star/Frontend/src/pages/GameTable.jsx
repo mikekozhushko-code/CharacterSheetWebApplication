@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { authApi } from '../Api.jsx';
 import { useGameWebSocket } from '../hooks/useGameWebSocket.js';
@@ -213,7 +213,7 @@ const SplashScreen = () => (
 );
 
 // ─── Grid SVG ─────────────────────────────────────────────────────────────────
-const GridOverlay = ({ camera, grid, viewportRef, zIndex = 0 }) => {
+const GridOverlay = React.memo(function GridOverlay({ camera, grid, viewportRef, zIndex = 0 }) {
     const [size, setSize] = useState({ w: 0, h: 0 });
 
     useEffect(() => {
@@ -261,7 +261,7 @@ const GridOverlay = ({ camera, grid, viewportRef, zIndex = 0 }) => {
             <rect width="100%" height="100%" fill="url(#grid)" />
         </svg>
     );
-};
+});
 
 const gridSvgStyle = { position: 'absolute', top: 0, left: 0, pointerEvents: 'none' };
 
@@ -486,6 +486,7 @@ const GameTable = () => {
     const fogHistoryIdxRef   = useRef(-1);
     const wallModeRef        = useRef(false);
     const fogModeRef         = useRef(false);
+    const visPolygonsRef     = useRef([]); // cached per-token visibility polygons, recomputed only on objects/walls change
 
     // ── State ─────────────────────────────────────────────────────────────────
     const [session,       setSession]       = useState(null);
@@ -556,6 +557,11 @@ const GameTable = () => {
     const [initiativeOpen,  setInitiativeOpen]  = useState(true);
     const [logOpen,         setLogOpen]         = useState(true);
     const pendingDropPosRef = useRef(null); // canvas coords where next upload should be placed
+
+    const sortedInitiative = useMemo(
+        () => [...initiativeList].sort((a, b) => b.initiative - a.initiative),
+        [initiativeList]
+    );
 
     const fogCanvasRef   = useRef(null);
     const fogStartRef    = useRef(null);
@@ -970,7 +976,7 @@ const GameTable = () => {
 
     const handleNextTurn = () => {
         if (initiativeList.length === 0) return;
-        const sorted = [...initiativeList].sort((a, b) => b.initiative - a.initiative);
+        const sorted = sortedInitiative;
         const idx = sorted.findIndex(e => e.id === initiativeTurnId);
         let next = idx + 1, nextRound = initiativeRound;
         if (next >= sorted.length) { next = 0; nextRound += 1; }
@@ -1229,6 +1235,17 @@ const GameTable = () => {
         setFogDrawing(null);
     };
 
+    // Recompute visibility polygons only when tokens or walls change (not on camera move)
+    useEffect(() => {
+        if (walls.length === 0) { visPolygonsRef.current = []; return; }
+        visPolygonsRef.current = objects
+            .filter(o => o.vision)
+            .map(o => ({
+                id:  o.id,
+                pts: computeVisibilityPolygon(o.x + o.w / 2, o.y + o.h / 2, o.vision, walls),
+            }));
+    }, [objects, walls]);
+
     // Fog + walls canvas render
     useLayoutEffect(() => {
         const canvas = fogCanvasRef.current;
@@ -1271,8 +1288,9 @@ const GameTable = () => {
                 const r  = obj.vision * zoom;
 
                 if (walls.length > 0) {
-                    // Visibility polygon — walls block line of sight
-                    const pts = computeVisibilityPolygon(wx, wy, obj.vision, walls);
+                    // Use cached visibility polygon (recomputed only when objects/walls change)
+                    const cached = visPolygonsRef.current.find(v => v.id === obj.id);
+                    const pts = cached?.pts ?? computeVisibilityPolygon(wx, wy, obj.vision, walls);
                     ctx.save();
                     ctx.beginPath();
                     pts.forEach(({ x, y }, i) => {
@@ -1702,7 +1720,11 @@ const GameTable = () => {
             });
 
             dragPosRef.current = { id: activeDrag.id, x: bx, y: by };
-            wsSend('drag_preview', { id: activeDrag.id, x: bx, y: by });
+            const now = Date.now();
+            if (now - lastDragSendRef.current >= 16) {
+                wsSend('drag_preview', { id: activeDrag.id, x: bx, y: by });
+                lastDragSendRef.current = now;
+            }
         }
     };
 
@@ -2328,7 +2350,7 @@ const GameTable = () => {
                                 <p style={{ color: '#555', fontSize: '10px', textAlign: 'center', margin: '4px 0 6px' }}>Список порожній</p>
                             )}
 
-                            {[...initiativeList].sort((a, b) => b.initiative - a.initiative).map((entry) => {
+                            {sortedInitiative.map((entry) => {
                                 const isActive = entry.id === initiativeTurnId;
                                 return (
                                     <div key={entry.id} style={{
