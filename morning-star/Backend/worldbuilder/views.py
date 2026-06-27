@@ -199,11 +199,22 @@ class PublicWikiView(APIView):
             visible_card_ids = set(
                 world.cards.filter(is_visible_in_wiki=True).values_list("id", flat=True)
             )
-            folders_with_cards = set(
+            direct_folder_ids = set(
                 world.cards.filter(is_visible_in_wiki=True, folder__isnull=False)
                            .values_list("folder_id", flat=True)
             )
-            root_folders = world.folders.filter(parent=None, id__in=folders_with_cards)
+            # Walk up the tree: a visible card may be nested several levels deep,
+            # so we need the actual root folder (parent=None) of its ancestor chain.
+            folder_map = {f.id: f for f in world.folders.select_related("parent").all()}
+            root_folder_ids = set()
+            for fid in direct_folder_ids:
+                current = folder_map.get(fid)
+                while current:
+                    if current.parent_id is None:
+                        root_folder_ids.add(current.id)
+                        break
+                    current = folder_map.get(current.parent_id)
+            root_folders = world.folders.filter(parent=None, id__in=root_folder_ids)
 
         loose_cards = world.cards.filter(folder=None, id__in=visible_card_ids)
         context = {"visible_card_ids": visible_card_ids}

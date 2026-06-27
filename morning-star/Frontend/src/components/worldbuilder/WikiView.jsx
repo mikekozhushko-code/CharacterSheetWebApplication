@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { authApi } from "../../Api";
+import "../../styles/worldbuilder.css";
 
 const CARD_TYPE_ICONS = {
   character: "👤", location: "📍", map: "🗺️",

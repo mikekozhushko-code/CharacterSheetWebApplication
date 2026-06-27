@@ -94,13 +94,20 @@ export const WorldBuilderProvider = ({ children }) => {
   }, [fetchWorld]);
 
   const updateCard = useCallback(async (worldId, cardId, data) => {
-    const formData = new FormData();
-    Object.entries(data).forEach(([k, v]) => {
-      if (v !== null && v !== undefined) formData.append(k, v);
-    });
-    const res = await authApi.patch(`/worlds/${worldId}/cards/${cardId}/`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
+    let res;
+    if (data.image instanceof File) {
+      const formData = new FormData();
+      Object.entries(data).forEach(([k, v]) => {
+        if (v === null) formData.append(k, "");
+        else if (v !== undefined) formData.append(k, v);
+      });
+      res = await authApi.patch(`/worlds/${worldId}/cards/${cardId}/`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+    } else {
+      const { image, ...jsonData } = data;
+      res = await authApi.patch(`/worlds/${worldId}/cards/${cardId}/`, jsonData);
+    }
     setActiveCard((prev) => ({ ...prev, ...res.data }));
     await fetchWorld(worldId);
     return res.data;

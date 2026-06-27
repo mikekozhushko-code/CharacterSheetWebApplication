@@ -4,6 +4,7 @@ import { useWorldBuilder } from "../context/WorldBuilderContext";
 import Sidebar from "../components/worldbuilder/Sidebar";
 import CardModal from "../components/worldbuilder/CardModal";
 import Header from "../components/Header";
+import "../styles/worldbuilder.css";
 
 const CARD_TYPE_OPTIONS = [
   { value: "character", label: "👤 Персонаж" },

@@ -3,14 +3,14 @@ import { useWorldBuilder } from "../../context/WorldBuilderContext";
 
 const CARD_TYPE_ICONS = {
   character: "👤",
-  location: "📍",
-  map: "🗺️",
-  creature: "🐉",
-  weapon: "⚔️",
-  item: "🎒",
-  faction: "⚑",
-  event: "📅",
-  other: "📄",
+  location:  "📍",
+  map:       "🗺️",
+  creature:  "🐉",
+  weapon:    "⚔️",
+  item:      "🎒",
+  faction:   "⚑",
+  event:     "📅",
+  other:     "📄",
 };
 
 function CardItem({ card, worldId, isActive, onClick }) {
@@ -29,7 +29,7 @@ function CardItem({ card, worldId, isActive, onClick }) {
       {hover && (
         <button
           className="wb-sidebar-delete"
-          onClick={(e) => {
+          onClick={e => {
             e.stopPropagation();
             if (confirm(`Видалити "${card.name}"?`)) deleteCard(worldId, card.id);
           }}
@@ -43,16 +43,14 @@ function CardItem({ card, worldId, isActive, onClick }) {
 
 function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
   const { deleteFolder, updateFolder } = useWorldBuilder();
-  const [open, setOpen] = useState(true);
+  const [open,    setOpen]    = useState(true);
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(folder.name);
-  const [hover, setHover] = useState(false);
+  const [name,    setName]    = useState(folder.name);
+  const [hover,   setHover]   = useState(false);
 
   const handleRename = async (e) => {
-    e.preventDefault();
-    if (name.trim() && name !== folder.name) {
-      await updateFolder(worldId, folder.id, { name });
-    }
+    e?.preventDefault();
+    if (name.trim() && name !== folder.name) await updateFolder(worldId, folder.id, { name });
     setEditing(false);
   };
 
@@ -63,10 +61,7 @@ function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
-        <span
-          className="wb-sidebar-folder-toggle"
-          onClick={() => setOpen((o) => !o)}
-        >
+        <span className="wb-sidebar-folder-toggle" onClick={() => setOpen(o => !o)}>
           {open ? "▾" : "▸"}
         </span>
 
@@ -74,7 +69,7 @@ function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
           <form onSubmit={handleRename} className="wb-sidebar-rename-form">
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={e => setName(e.target.value)}
               autoFocus
               onBlur={handleRename}
             />
@@ -83,7 +78,7 @@ function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
           <span
             className="wb-sidebar-folder-name"
             onDoubleClick={() => setEditing(true)}
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => setOpen(o => !o)}
           >
             📁 {folder.name}
           </span>
@@ -91,8 +86,8 @@ function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
 
         {hover && !editing && (
           <button
-            className="wb-sidebar-delete"
-            onClick={(e) => {
+            className="wb-sidebar-folder-delete"
+            onClick={e => {
               e.stopPropagation();
               if (confirm(`Видалити папку "${folder.name}" і весь її вміст?`))
                 deleteFolder(worldId, folder.id);
@@ -105,7 +100,7 @@ function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
 
       {open && (
         <div className="wb-sidebar-folder-content">
-          {folder.cards?.map((card) => (
+          {folder.cards?.map(card => (
             <CardItem
               key={card.id}
               card={card}
@@ -114,7 +109,7 @@ function FolderItem({ folder, worldId, activeCard, onCardClick, depth = 0 }) {
               onClick={onCardClick}
             />
           ))}
-          {folder.children?.map((child) => (
+          {folder.children?.map(child => (
             <FolderItem
               key={child.id}
               folder={child}
@@ -137,19 +132,10 @@ export default function Sidebar({ world, onCardClick, onAddCard, onAddFolder }) 
     <aside className="wb-sidebar">
       <div className="wb-sidebar-top">
         <h2 className="wb-sidebar-title">{world.name}</h2>
-        <div className="wb-sidebar-actions">
-          <button className="wb-sidebar-btn" onClick={onAddFolder} title="Нова папка">
-            📁+
-          </button>
-          <button className="wb-sidebar-btn" onClick={onAddCard} title="Нова карточка">
-            ＋
-          </button>
-        </div>
       </div>
 
       <div className="wb-sidebar-tree">
-        {/* Карточки без папки */}
-        {world.loose_cards?.map((card) => (
+        {world.loose_cards?.map(card => (
           <CardItem
             key={card.id}
             card={card}
@@ -159,8 +145,7 @@ export default function Sidebar({ world, onCardClick, onAddCard, onAddFolder }) 
           />
         ))}
 
-        {/* Папки */}
-        {world.folders?.map((folder) => (
+        {world.folders?.map(folder => (
           <FolderItem
             key={folder.id}
             folder={folder}
@@ -171,8 +156,13 @@ export default function Sidebar({ world, onCardClick, onAddCard, onAddFolder }) 
         ))}
 
         {world.loose_cards?.length === 0 && world.folders?.length === 0 && (
-          <p className="wb-sidebar-empty">Порожньо. Додай карточку або папку.</p>
+          <p className="wb-sidebar-empty">Порожньо.</p>
         )}
+      </div>
+
+      <div className="wb-sidebar-footer">
+        <button className="wb-sidebar-footer-btn" onClick={onAddCard}>＋ Картка</button>
+        <button className="wb-sidebar-footer-btn" onClick={onAddFolder}>📁 Папка</button>
       </div>
     </aside>
   );

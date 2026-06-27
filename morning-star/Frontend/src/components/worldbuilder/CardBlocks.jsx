@@ -1,136 +1,124 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { authApi } from "../../Api";
 
 export default function CardBlocks({ worldId, cardId, blocks: initialBlocks }) {
-  const [blocks, setBlocks]   = useState(initialBlocks || []);
-  const [saving, setSaving]   = useState(null); // id блоку що зберігається
-  const [adding, setAdding]   = useState(false);
+  const [blocks,   setBlocks]   = useState(initialBlocks || []);
+  const [adding,   setAdding]   = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const inFlightRef  = useRef({});
+  const chaptersRef  = useRef();
 
-  // ── Додати блок ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    setBlocks(initialBlocks || []);
+    setNewTitle("");
+  }, [cardId]);
+
+  // Авто-ріст — після кожного оновлення blocks (включно з setBlocks після зміни картки)
+  useLayoutEffect(() => {
+    if (!chaptersRef.current) return;
+    chaptersRef.current.querySelectorAll(".wb-chapter-body").forEach(el => {
+      el.style.height = "auto";
+      el.style.height = el.scrollHeight + "px";
+    });
+  }, [blocks]);
+
+  const updateLocal = (id, field, value) => {
+    setBlocks(prev => prev.map(b => b.id === id ? { ...b, [field]: value } : b));
+  };
+
+  const saveBlock = async (block) => {
+    if (inFlightRef.current[block.id]) return;
+    inFlightRef.current[block.id] = true;
+    try {
+      await authApi.patch(`/worlds/${worldId}/cards/${cardId}/blocks/${block.id}/`, {
+        title:              block.title,
+        content:            block.content,
+        is_visible_in_wiki: block.is_visible_in_wiki,
+      });
+    } finally {
+      inFlightRef.current[block.id] = false;
+    }
+  };
+
+  const handleToggleWiki = async (block) => {
+    const newVal = !block.is_visible_in_wiki;
+    updateLocal(block.id, "is_visible_in_wiki", newVal);
+    await authApi.patch(`/worlds/${worldId}/cards/${cardId}/blocks/${block.id}/`, {
+      is_visible_in_wiki: newVal,
+    });
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm("Видалити цей розділ?")) return;
+    await authApi.delete(`/worlds/${worldId}/cards/${cardId}/blocks/${id}/`);
+    setBlocks(prev => prev.filter(b => b.id !== id));
+  };
+
   const handleAdd = async () => {
     if (!newTitle.trim()) return;
     setAdding(true);
     try {
-      const res = await authApi.post(
-        `/worlds/${worldId}/cards/${cardId}/blocks/`,
-        { title: newTitle, content: "", is_visible_in_wiki: false }
-      );
-      setBlocks((prev) => [...prev, res.data]);
+      const res = await authApi.post(`/worlds/${worldId}/cards/${cardId}/blocks/`, {
+        title: newTitle, content: "", is_visible_in_wiki: false,
+      });
+      setBlocks(prev => [...prev, res.data]);
       setNewTitle("");
     } finally {
       setAdding(false);
     }
   };
 
-  // ── Оновити поле блоку локально ──────────────────────────────────────────
-  const updateLocal = (id, field, value) => {
-    setBlocks((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, [field]: value } : b))
-    );
-  };
-
-  // ── Зберегти блок ────────────────────────────────────────────────────────
-  const handleSave = async (block) => {
-    setSaving(block.id);
-    try {
-      const res = await authApi.patch(
-        `/worlds/${worldId}/cards/${cardId}/blocks/${block.id}/`,
-        {
-          title:              block.title,
-          content:            block.content,
-          is_visible_in_wiki: block.is_visible_in_wiki,
-        }
-      );
-      setBlocks((prev) => prev.map((b) => (b.id === res.data.id ? res.data : b)));
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  // ── Видалити блок ─────────────────────────────────────────────────────────
-  const handleDelete = async (id) => {
-    if (!confirm("Видалити цей блок?")) return;
-    await authApi.delete(`/worlds/${worldId}/cards/${cardId}/blocks/${id}/`);
-    setBlocks((prev) => prev.filter((b) => b.id !== id));
-  };
-
   return (
-    <div className="wb-blocks">
-      <div className="wb-blocks-header">
-        <h4>Блоки</h4>
-        <p className="wb-blocks-hint">
-          Кожен блок можна окремо відкрити або приховати у вікі для гравців
-        </p>
-      </div>
-
-      {/* Список блоків */}
-      {blocks.map((block) => (
-        <div key={block.id} className="wb-block">
-          {/* Заголовок блоку */}
-          <div className="wb-block-titlerow">
+    <div className="wb-chapters" ref={chaptersRef}>
+      {blocks.map((block, i) => (
+        <div key={block.id} className="wb-chapter">
+          <div className="wb-chapter-hdr">
+            <span className="wb-chapter-num">§ {i + 1}</span>
             <input
-              className="wb-block-title-input"
+              className="wb-chapter-title-inp"
               value={block.title}
-              onChange={(e) => updateLocal(block.id, "title", e.target.value)}
-              placeholder="Назва блоку..."
+              onChange={e => updateLocal(block.id, "title", e.target.value)}
+              onBlur={() => saveBlock(block)}
+              placeholder="Назва розділу..."
             />
-            {/* Видимість у вікі */}
-            <label className="wb-block-visibility">
-              <input
-                type="checkbox"
-                checked={block.is_visible_in_wiki}
-                onChange={(e) =>
-                  updateLocal(block.id, "is_visible_in_wiki", e.target.checked)
-                }
-              />
-              <span className={block.is_visible_in_wiki ? "vis-on" : "vis-off"}>
-                {block.is_visible_in_wiki ? "👁️ Видно гравцям" : "🔒 Приховано"}
-              </span>
-            </label>
-            {/* Кнопки */}
             <button
-              className="wb-block-save-btn"
-              onClick={() => handleSave(block)}
-              disabled={saving === block.id}
+              className={`wb-chapter-wiki-btn ${block.is_visible_in_wiki ? "on" : ""}`}
+              onClick={() => handleToggleWiki(block)}
+              title={block.is_visible_in_wiki ? "Видно гравцям" : "Приховано"}
             >
-              {saving === block.id ? "..." : "Зберегти"}
+              {block.is_visible_in_wiki ? "👁" : "🔒"}
             </button>
-            <button
-              className="wb-block-delete-btn"
-              onClick={() => handleDelete(block.id)}
-            >
-              ✕
-            </button>
+            <button className="wb-chapter-del-btn" onClick={() => handleDelete(block.id)}>✕</button>
           </div>
-
-          {/* Вміст блоку */}
           <textarea
-            className="wb-block-content"
+            className="wb-chapter-body"
             value={block.content}
-            onChange={(e) => updateLocal(block.id, "content", e.target.value)}
-            placeholder="Вміст блоку..."
-            rows={5}
+            onChange={e => {
+              updateLocal(block.id, "content", e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = e.target.scrollHeight + "px";
+            }}
+            onBlur={() => saveBlock(block)}
+            placeholder="Текст розділу..."
+            rows={1}
           />
         </div>
       ))}
 
-      {/* Додати новий блок */}
-      <div className="wb-block-add">
+      {/* Новий розділ */}
+      <div className="wb-chapter-add">
         <input
-          className="wb-block-new-title"
+          className="wb-chapter-new-input"
           value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-          placeholder="Назва нового блоку..."
-          onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+          onChange={e => setNewTitle(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && handleAdd()}
+          placeholder="Новий розділ..."
         />
-        <button
-          className="wb-btn-primary"
-          onClick={handleAdd}
-          disabled={adding || !newTitle.trim()}
-        >
-          {adding ? "..." : "+ Додати блок"}
-        </button>
+        {newTitle.trim() && (
+          <button className="wb-chapter-add-btn" onClick={handleAdd} disabled={adding}>
+            {adding ? "…" : "＋"}
+          </button>
+        )}
       </div>
     </div>
   );
