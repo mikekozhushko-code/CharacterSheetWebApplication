@@ -1122,29 +1122,26 @@ const GameTable = () => {
             e.preventDefault();
             if (e.repeat) return;
             tabDownRef.current = Date.now();
-            setTimeout(() => {
-                if (tabDownRef.current !== null) {
-                    setRulerMode(true);
-                    setRulerStart(null);
-                    setRulerEnd(null);
-                    tabRulerRef.current = true;
-                }
-            }, 200);
+            const pos = { ...mouseWorldRef.current };
+            setRulerMode(true);
+            setRulerStart(pos);
+            setRulerEnd(pos);
+            tabRulerRef.current = true;
         };
         const onKeyUp = (e) => {
             if (e.key !== 'Tab') return;
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             e.preventDefault();
-            if (tabRulerRef.current) {
-                setRulerMode(false);
-                setRulerStart(null);
-                setRulerEnd(null);
-                tabRulerRef.current = false;
-            } else if (tabDownRef.current !== null) {
+            const holdTime = tabDownRef.current ? Date.now() - tabDownRef.current : Infinity;
+            setRulerMode(false);
+            setRulerStart(null);
+            setRulerEnd(null);
+            tabRulerRef.current = false;
+            tabDownRef.current = null;
+            if (holdTime < 200) {
                 wsSend('ping_map', { x: mouseWorldRef.current.x, y: mouseWorldRef.current.y });
             }
-            tabDownRef.current = null;
         };
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
