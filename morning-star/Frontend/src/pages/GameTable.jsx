@@ -306,6 +306,8 @@ const calendarPopupStyle = { position: 'absolute', bottom: 'calc(100% + 8px)', l
 const CalendarPanel = ({ calendar, onChange, onClose }) => {
     const cycle = calendar.moon_cycle || 28;
     const phase = getMoonPhase(calendar);
+    const [yearInput, setYearInput] = React.useState(String(calendar.year));
+    React.useEffect(() => { setYearInput(String(calendar.year)); }, [calendar.year]);
 
     const spin = (field, delta, min, max) => {
         const range  = max - min + 1;
@@ -313,6 +315,12 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
         onChange({ ...calendar, [field]: newVal });
     };
     const stepYear = (d) => onChange({ ...calendar, year: Math.max(1, calendar.year + d) });
+
+    const commitYear = () => {
+        const v = parseInt(yearInput, 10);
+        if (!isNaN(v) && v >= 1) onChange({ ...calendar, year: v });
+        else setYearInput(String(calendar.year));
+    };
 
     // Return moon mark emoji if the given day is the first day of a major phase
     const dayMark = (day) => {
@@ -347,9 +355,14 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
                 <span style={{ color: '#333', fontSize: 10, margin: '0 2px' }}>·</span>
 
                 <Btn label="◀" onClick={() => stepYear(-1)} />
-                <span style={{ color: '#e0d6c8', fontSize: 12, minWidth: 48, textAlign: 'center' }}>
-                    {String(calendar.year).padStart(4, '0')} р.
-                </span>
+                <input
+                    value={yearInput}
+                    onChange={e => setYearInput(e.target.value)}
+                    onBlur={commitYear}
+                    onKeyDown={e => { if (e.key === 'Enter') { commitYear(); e.target.blur(); } }}
+                    style={{ width: 52, background: '#0d0d0a', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '2px 4px', textAlign: 'center', outline: 'none' }}
+                />
+                <span style={{ color: '#888', fontSize: 11 }}>р.</span>
                 <Btn label="▶" onClick={() => stepYear(+1)} />
             </div>
 
@@ -1931,7 +1944,7 @@ const GameTable = () => {
                                             onClick={() => setShowCalPanel(p => !p)}
                                             title="Ігровий календар"
                                         >
-                                            📅 {String(calendar.year).padStart(4,'0')}.{String(calendar.month).padStart(2,'0')}.{String(calendar.day).padStart(2,'0')}
+                                            📅 {String(calendar.day).padStart(2,'0')}.{String(calendar.month).padStart(2,'0')}.{String(calendar.year).padStart(4,'0')}
                                         </button>
                                         {showCalPanel && (
                                             <CalendarPanel
