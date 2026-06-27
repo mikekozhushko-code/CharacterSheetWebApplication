@@ -1178,7 +1178,7 @@ const GameTable = () => {
     };
 
     // Fog + walls canvas render
-    useEffect(() => {
+    useLayoutEffect(() => {
         const canvas = fogCanvasRef.current;
         const viewport = viewportRef.current;
         if (!canvas || !viewport) return;
@@ -1296,7 +1296,7 @@ const GameTable = () => {
             if (wallPts.length > 0) drawPolyline(wallPts, wallPreview);
             ctx.restore();
         }
-    }, [fogZones, fogDrawing, walls, wallPts, wallPreview, camera, objects, isMaster]);
+    }, [fogZones, fogDrawing, walls, wallPts, wallPreview, camera, objects, isMaster, showRightPanel, showScenesPanel]);
 
     // ── Scene actions ─────────────────────────────────────────────────────────
     const handleAddScene = () => wsSend('add_scene', { name: `Сцена ${scenes.length + 1}` });
