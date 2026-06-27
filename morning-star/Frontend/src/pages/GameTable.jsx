@@ -403,7 +403,7 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
                     const mark   = dayMark(day);
                     return (
                         <div
-                            key={day}
+                            key={i}
                             onClick={() => onChange({ ...calendar, day })}
                             style={{
                                 position: 'relative',
