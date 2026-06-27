@@ -22,7 +22,7 @@ async function fetchYouTubeTitle(videoId) {
 }
 const GRID_DEFAULTS     = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
 const WALL_SNAP_PX      = 16;
-const CALENDAR_DEFAULTS = { year: 1490, month: 3, day: 15, hour: 8, moon_cycle: 28 };
+const CALENDAR_DEFAULTS = { year: 1490, month: 3, day: 15, hour: 8 };
 
 const MOON_PHASES = [
     { icon: '🌑', name: 'Новий місяць'  },
@@ -34,13 +34,29 @@ const MOON_PHASES = [
     { icon: '🌗', name: 'Остання чверть'},
     { icon: '🌘', name: 'Старий місяць' },
 ];
-const MOON_MARKS = { 0: '🌑', 2: '🌓', 4: '🌕', 6: '🌗' };
+const MOON_MARKS  = { 0: '🌑', 2: '🌓', 4: '🌕', 6: '🌗' };
+const MOON_CYCLE  = 29; // ~29.5 Earth days, fixed
+const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const MONTH_NAMES   = ['','Січень','Лютий','Березень','Квітень','Травень','Червень',
+                          'Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const WEEK_SHORT    = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+
+function isLeapYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+
+function getDaysInMonth(month, year) {
+    return month === 2 && isLeapYear(year) ? 29 : DAYS_IN_MONTH[month];
+}
+
+function totalDaysBefore(year, month) {
+    let d = (year - 1) * 365 + Math.floor((year - 1) / 4) - Math.floor((year - 1) / 100) + Math.floor((year - 1) / 400);
+    for (let m = 1; m < month; m++) d += getDaysInMonth(m, year);
+    return d;
+}
 
 function getMoonPhase(cal) {
-    const totalDays = cal.year * 365 + (cal.month - 1) * 30 + (cal.day - 1);
-    const cycle     = cal.moon_cycle || 28;
-    const moonDay   = ((totalDays % cycle) + cycle) % cycle;
-    const phaseIdx  = Math.floor(moonDay / cycle * 8);
+    const total   = totalDaysBefore(cal.year, cal.month) + cal.day - 1;
+    const moonDay = ((total % MOON_CYCLE) + MOON_CYCLE) % MOON_CYCLE;
+    const phaseIdx = Math.floor(moonDay / MOON_CYCLE * 8);
     return { ...MOON_PHASES[phaseIdx], moonDay: moonDay + 1 };
 }
 
@@ -300,36 +316,40 @@ const gridRowStyle    = { display: 'flex', alignItems: 'center', justifyContent:
 const gridLabelStyle  = { fontSize: 12, color: '#aaa' };
 
 // ─── Calendar panel (popup, master-only) ─────────────────────────────────────
-const calStepBtnStyle = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 3, color: '#aaa', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4, transition: 'all 0.1s' };
-const calendarPopupStyle = { position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: '#110e09', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, width: 248, boxShadow: '0 6px 28px rgba(0,0,0,0.75)' };
+const calStepBtnStyle    = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 3, color: '#aaa', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4, transition: 'all 0.1s' };
+const calendarPopupStyle = { position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: '#110e09', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, width: 272, boxShadow: '0 6px 28px rgba(0,0,0,0.75)' };
 
 const CalendarPanel = ({ calendar, onChange, onClose }) => {
-    const cycle = calendar.moon_cycle || 28;
     const phase = getMoonPhase(calendar);
+    const daysInMonth  = getDaysInMonth(calendar.month, calendar.year);
+    const startWeekDay = totalDaysBefore(calendar.year, calendar.month) % 7; // 0=Пн … 6=Нд
+
     const [yearInput, setYearInput] = React.useState(String(calendar.year));
     React.useEffect(() => { setYearInput(String(calendar.year)); }, [calendar.year]);
 
-    const spin = (field, delta, min, max) => {
-        const range  = max - min + 1;
-        const newVal = ((calendar[field] - min + delta) % range + range) % range + min;
-        onChange({ ...calendar, [field]: newVal });
+    const spinMonth = (delta) => {
+        const newMonth = ((calendar.month - 1 + delta) % 12 + 12) % 12 + 1;
+        const maxDay   = getDaysInMonth(newMonth, calendar.year);
+        onChange({ ...calendar, month: newMonth, day: Math.min(calendar.day, maxDay) });
     };
-    const stepYear = (d) => onChange({ ...calendar, year: Math.max(1, calendar.year + d) });
-
+    const spinHour  = (d) => {
+        const newVal = ((calendar.hour + d) % 24 + 24) % 24;
+        onChange({ ...calendar, hour: newVal });
+    };
+    const stepYear  = (d) => onChange({ ...calendar, year: Math.max(1, calendar.year + d) });
     const commitYear = () => {
         const v = parseInt(yearInput, 10);
         if (!isNaN(v) && v >= 1) onChange({ ...calendar, year: v });
         else setYearInput(String(calendar.year));
     };
 
-    // Return moon mark emoji if the given day is the first day of a major phase
     const dayMark = (day) => {
-        const baseTotal = calendar.year * 365 + (calendar.month - 1) * 30;
-        const moonDay   = ((baseTotal + day - 1) % cycle + cycle) % cycle;
-        const prevMoon  = ((moonDay - 1) + cycle) % cycle;
-        const phIdx     = Math.floor(moonDay   / cycle * 8);
-        const prevPh    = Math.floor(prevMoon  / cycle * 8);
-        return phIdx !== prevPh ? (MOON_MARKS[phIdx] || null) : null;
+        const base  = totalDaysBefore(calendar.year, calendar.month);
+        const mDay  = ((base + day - 1) % MOON_CYCLE + MOON_CYCLE) % MOON_CYCLE;
+        const prev  = ((mDay - 1) + MOON_CYCLE) % MOON_CYCLE;
+        const phIdx = Math.floor(mDay  / MOON_CYCLE * 8);
+        const prevP = Math.floor(prev  / MOON_CYCLE * 8);
+        return phIdx !== prevP ? (MOON_MARKS[phIdx] || null) : null;
     };
 
     const Btn = ({ label, onClick }) => (
@@ -346,11 +366,11 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
 
             {/* ── Month + Year nav ── */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, marginBottom: 10 }}>
-                <Btn label="◀" onClick={() => spin('month', -1, 1, 12)} />
-                <span style={{ color: '#e0d6c8', fontSize: 12, minWidth: 64, textAlign: 'center' }}>
-                    Місяць {String(calendar.month).padStart(2, '0')}
+                <Btn label="◀" onClick={() => spinMonth(-1)} />
+                <span style={{ color: '#e0d6c8', fontSize: 12, minWidth: 72, textAlign: 'center' }}>
+                    {MONTH_NAMES[calendar.month]}
                 </span>
-                <Btn label="▶" onClick={() => spin('month', +1, 1, 12)} />
+                <Btn label="▶" onClick={() => spinMonth(+1)} />
 
                 <span style={{ color: '#333', fontSize: 10, margin: '0 2px' }}>·</span>
 
@@ -360,15 +380,26 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
                     onChange={e => setYearInput(e.target.value)}
                     onBlur={commitYear}
                     onKeyDown={e => { if (e.key === 'Enter') { commitYear(); e.target.blur(); } }}
-                    style={{ width: 52, background: '#0d0d0a', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '2px 4px', textAlign: 'center', outline: 'none' }}
+                    style={{ width: 50, background: '#0d0d0a', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '2px 4px', textAlign: 'center', outline: 'none' }}
                 />
                 <span style={{ color: '#888', fontSize: 11 }}>р.</span>
                 <Btn label="▶" onClick={() => stepYear(+1)} />
             </div>
 
-            {/* ── Day grid (6 cols × 5 rows = 30 days) ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 3, marginBottom: 10 }}>
-                {Array.from({ length: 30 }, (_, i) => {
+            {/* ── Weekday headers ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, marginBottom: 3 }}>
+                {WEEK_SHORT.map(d => (
+                    <div key={d} style={{ textAlign: 'center', fontSize: 9, color: '#555', padding: '2px 0' }}>{d}</div>
+                ))}
+            </div>
+
+            {/* ── Day grid (7 cols, real month length) ── */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, marginBottom: 10 }}>
+                {/* Empty offset cells for first-day-of-week */}
+                {Array.from({ length: startWeekDay }, (_, i) => (
+                    <div key={`e${i}`} />
+                ))}
+                {Array.from({ length: daysInMonth }, (_, i) => {
                     const day    = i + 1;
                     const active = day === calendar.day;
                     const mark   = dayMark(day);
@@ -376,25 +407,21 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
                         <div
                             key={day}
                             onClick={() => onChange({ ...calendar, day })}
-                            title={mark ? MOON_PHASES[Object.keys(MOON_MARKS).find(k => MOON_MARKS[k] === mark)]?.name : undefined}
                             style={{
                                 position: 'relative',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                height: 34, borderRadius: 5, cursor: 'pointer',
+                                height: 30, borderRadius: 4, cursor: 'pointer',
                                 fontSize: 11, fontWeight: active ? 700 : 400,
                                 backgroundColor: active ? '#ffc400' : mark ? '#1e1608' : '#0d0d0a',
                                 color: active ? '#000' : mark ? '#e0d6c8' : '#555',
-                                border: `1px solid ${active ? '#ffc400' : mark ? '#5e3a0380' : '#1a1510'}`,
+                                border: `1px solid ${active ? '#ffc400' : mark ? '#5e3a0370' : '#1a1510'}`,
                                 boxShadow: active ? '0 0 8px rgba(255,196,0,0.4)' : 'none',
                                 transition: 'all 0.08s',
                             }}
                         >
                             {day}
                             {mark && (
-                                <span style={{
-                                    position: 'absolute', top: 1, right: 2,
-                                    fontSize: 7, lineHeight: 1, opacity: active ? 0.4 : 1,
-                                }}>
+                                <span style={{ position: 'absolute', top: 1, right: 1, fontSize: 6, lineHeight: 1, opacity: active ? 0.4 : 1 }}>
                                     {mark}
                                 </span>
                             )}
@@ -403,32 +430,22 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
                 })}
             </div>
 
-            {/* ── Moon phase display ── */}
-            <div style={{ textAlign: 'center', padding: '8px 0', borderTop: '1px solid #2a2015', borderBottom: '1px solid #2a2015', marginBottom: 10 }}>
-                <div style={{ fontSize: 30 }}>{phase.icon}</div>
+            {/* ── Moon phase ── */}
+            <div style={{ textAlign: 'center', padding: '7px 0', borderTop: '1px solid #2a2015', borderBottom: '1px solid #2a2015', marginBottom: 10 }}>
+                <div style={{ fontSize: 28 }}>{phase.icon}</div>
                 <div style={{ fontSize: 11, color: '#c8a030', fontWeight: 600, marginTop: 2 }}>{phase.name}</div>
-                <div style={{ fontSize: 9, color: '#444', marginTop: 2 }}>день місяця {phase.moonDay} з {cycle}</div>
+                <div style={{ fontSize: 9, color: '#444', marginTop: 2 }}>день {phase.moonDay} з {MOON_CYCLE}</div>
             </div>
 
             {/* ── Hour ── */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 10, color: '#666' }}>⏰ Година</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Btn label="◀" onClick={() => spin('hour', -1, 0, 23)} />
+                    <Btn label="◀" onClick={() => spinHour(-1)} />
                     <span style={{ fontSize: 15, color: '#e0d6c8', minWidth: 44, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
                         {String(calendar.hour).padStart(2, '0')}:00
                     </span>
-                    <Btn label="▶" onClick={() => spin('hour', +1, 0, 23)} />
-                </div>
-            </div>
-
-            {/* ── Moon cycle setting ── */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 9, color: '#444' }}>Цикл місяця (днів)</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <Btn label="◀" onClick={() => onChange({ ...calendar, moon_cycle: Math.max(4, cycle - 1) })} />
-                    <span style={{ fontSize: 11, color: '#777', minWidth: 22, textAlign: 'center' }}>{cycle}</span>
-                    <Btn label="▶" onClick={() => onChange({ ...calendar, moon_cycle: Math.min(60, cycle + 1) })} />
+                    <Btn label="▶" onClick={() => spinHour(+1)} />
                 </div>
             </div>
         </div>
