@@ -2075,62 +2075,52 @@ const GameTable = () => {
                             <span style={{ fontSize: 9, opacity: 0.5 }}>{musicOpen ? '▲' : '▼'}</span>
                         </div>
                         {musicOpen && (<>
-
-                        {/* Track list */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 }}>
-                            {music.tracks.length === 0 && (
-                                <p style={{ color: '#555', fontSize: 11, textAlign: 'center', margin: '4px 0' }}>
-                                    {isMaster ? 'Додай треки нижче' : 'Треків поки немає'}
-                                </p>
-                            )}
-                            {music.tracks.map(track => {
-                                const isActive = track.id === music.current_id;
-                                return (
-                                    <div key={track.id} style={{
-                                        display: 'flex', alignItems: 'center', gap: 6,
-                                        padding: '5px 8px', borderRadius: 5,
-                                        backgroundColor: isActive ? '#2a1700' : '#0d0d0d',
-                                        border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
-                                        cursor: isMaster ? 'pointer' : 'default',
-                                    }} onClick={() => isMaster && handlePlayTrack(track.id)}>
-                                        <span style={{ fontSize: 11, color: isActive ? '#ffc400' : '#555', flexShrink: 0, width: 12, textAlign: 'center' }}>
-                                            {isActive ? (music.is_playing ? '▶' : '⏸') : '○'}
-                                        </span>
-                                        <span style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#aaa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={track.title}>
-                                            {track.title}
-                                        </span>
-                                        {isMaster && (
-                                            <button onClick={(e) => { e.stopPropagation(); handleDeleteTrack(track.id); }} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 14, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        {/* Master controls */}
-                        {isMaster && (
-                            <>
-                                <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
-                                    <input
-                                        placeholder="YouTube посилання..."
-                                        value={musicUrl}
-                                        onChange={e => setMusicUrl(e.target.value)}
-                                        onKeyDown={e => e.key === 'Enter' && handleAddTrack()}
-                                        style={{ ...initInputStyle, flex: 1, fontSize: 9 }}
-                                    />
-                                    <button style={initSmallBtn} onClick={handleAddTrack} title="Додати трек">+</button>
-                                </div>
-                                {music.tracks.length > 0 && (
-                                    <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
-                                        <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleTogglePlay} title={music.is_playing ? 'Пауза' : 'Грати'}>
-                                            {music.is_playing ? '⏸ Пауза' : '▶ Грати'}
-                                        </button>
-                                        <button style={{ ...initSmallBtn }} onClick={handleStopMusic} title="Стоп">⏹</button>
-                                    </div>
+                        {/* Track list + controls — master only */}
+                        {isMaster && (<>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 }}>
+                                {music.tracks.length === 0 && (
+                                    <p style={{ color: '#555', fontSize: 11, textAlign: 'center', margin: '4px 0' }}>Додай треки нижче</p>
                                 )}
-                            </>
-                        )}
-
+                                {music.tracks.map(track => {
+                                    const isActive = track.id === music.current_id;
+                                    return (
+                                        <div key={track.id} style={{
+                                            display: 'flex', alignItems: 'center', gap: 6,
+                                            padding: '5px 8px', borderRadius: 5,
+                                            backgroundColor: isActive ? '#2a1700' : '#0d0d0d',
+                                            border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
+                                            cursor: 'pointer',
+                                        }} onClick={() => handlePlayTrack(track.id)}>
+                                            <span style={{ fontSize: 11, color: isActive ? '#ffc400' : '#555', flexShrink: 0, width: 12, textAlign: 'center' }}>
+                                                {isActive ? (music.is_playing ? '▶' : '⏸') : '○'}
+                                            </span>
+                                            <span style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#aaa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={track.title}>
+                                                {track.title}
+                                            </span>
+                                            <button onClick={(e) => { e.stopPropagation(); handleDeleteTrack(track.id); }} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 14, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
+                                <input
+                                    placeholder="YouTube посилання..."
+                                    value={musicUrl}
+                                    onChange={e => setMusicUrl(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleAddTrack()}
+                                    style={{ ...initInputStyle, flex: 1, fontSize: 9 }}
+                                />
+                                <button style={initSmallBtn} onClick={handleAddTrack} title="Додати трек">+</button>
+                            </div>
+                            {music.tracks.length > 0 && (
+                                <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
+                                    <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleTogglePlay}>
+                                        {music.is_playing ? '⏸ Пауза' : '▶ Грати'}
+                                    </button>
+                                    <button style={initSmallBtn} onClick={handleStopMusic}>⏹</button>
+                                </div>
+                            )}
+                        </>)}
                         {/* Volume — for everyone */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                             <span style={{ fontSize: 10, color: '#555', flexShrink: 0 }}>🔈</span>
