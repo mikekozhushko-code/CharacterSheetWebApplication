@@ -20,8 +20,28 @@ async function fetchYouTubeTitle(videoId) {
         return data.title || videoId;
     } catch { return videoId; }
 }
-const GRID_DEFAULTS  = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
-const WALL_SNAP_PX   = 16; // snap radius (canvas px) for closing a polygon
+const GRID_DEFAULTS     = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
+const WALL_SNAP_PX      = 16;
+const CALENDAR_DEFAULTS = { year: 1490, month: 3, day: 15, hour: 8, moon_cycle: 28 };
+
+const MOON_PHASES = [
+    { icon: '🌑', name: 'Новий місяць'    }, // 🌑
+    { icon: '🌒', name: 'Молодик'          }, // 🌒
+    { icon: '🌓', name: 'Перша чверть'     }, // 🌓
+    { icon: '🌔', name: 'Прибуваючий'      }, // 🌔
+    { icon: '🌕', name: 'Повний місяць'    }, // 🌕
+    { icon: '🌖', name: 'Спадаючий'        }, // 🌖
+    { icon: '🌗', name: 'Остання чверть'   }, // 🌗
+    { icon: '🌘', name: 'Старий місяць'    }, // 🌘
+];
+
+function getMoonPhase(cal) {
+    const totalDays = cal.year * 365 + (cal.month - 1) * 30 + (cal.day - 1);
+    const cycle     = cal.moon_cycle || 28;
+    const moonDay   = ((totalDays % cycle) + cycle) % cycle;
+    const phaseIdx  = Math.floor(moonDay / cycle * 8);
+    return { ...MOON_PHASES[phaseIdx], moonDay: moonDay + 1 };
+}
 
 // ─── 2D Visibility (shadow casting) — works with polyline walls ───────────────
 function raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
@@ -278,6 +298,71 @@ const gridPanelStyle  = { position: 'absolute', bottom: 'calc(100% + 8px)', left
 const gridRowStyle    = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 };
 const gridLabelStyle  = { fontSize: 12, color: '#aaa' };
 
+// ─── Calendar panel ───────────────────────────────────────────────────────────
+const calStepBtnStyle = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 3, color: '#aaa', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4 };
+
+const CalendarPanel = ({ calendar, onChange, isMaster }) => {
+    const phase   = getMoonPhase(calendar);
+    const hourStr = String(calendar.hour).padStart(2, '0') + ':00';
+
+    const cycle = (field, delta, min, max) => {
+        const range  = max - min + 1;
+        const newVal = ((calendar[field] - min + delta) % range + range) % range + min;
+        onChange({ ...calendar, [field]: newVal });
+    };
+    const stepYear = (d) => onChange({ ...calendar, year: Math.max(1, calendar.year + d) });
+
+    const FieldRow = ({ label, field, min, max, isYear }) => (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span style={{ fontSize: 11, color: '#aaa', width: 56 }}>{label}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <button style={calStepBtnStyle} onClick={() => isYear ? stepYear(-1) : cycle(field, -1, min, max)}>◀</button>
+                <span style={{ fontSize: 13, color: '#e0d6c8', minWidth: 38, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                    {isYear ? String(calendar[field]).padStart(4, '0') : String(calendar[field]).padStart(2, '0')}
+                </span>
+                <button style={calStepBtnStyle} onClick={() => isYear ? stepYear(+1) : cycle(field, +1, min, max)}>▶</button>
+            </div>
+        </div>
+    );
+
+    return (
+        <>
+            {/* Date + time display */}
+            <div style={{ textAlign: 'center', marginBottom: 10, padding: '0 4px' }}>
+                <div style={{ fontSize: 12, color: '#888', letterSpacing: 1 }}>
+                    {String(calendar.year).padStart(4, '0')} · {String(calendar.month).padStart(2, '0')} · {String(calendar.day).padStart(2, '0')}
+                </div>
+                <div style={{ fontSize: 22, color: '#e0d6c8', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{hourStr}</div>
+            </div>
+
+            {/* Moon phase */}
+            <div style={{ textAlign: 'center', padding: '8px 0', borderTop: '1px solid #2a2015', borderBottom: isMaster ? '1px solid #2a2015' : 'none', marginBottom: isMaster ? 10 : 0 }}>
+                <div style={{ fontSize: 32 }}>{phase.icon}</div>
+                <div style={{ fontSize: 11, color: '#c8a030', marginTop: 2, fontWeight: 600 }}>{phase.name}</div>
+                <div style={{ fontSize: 9, color: '#555', marginTop: 2 }}>день {phase.moonDay} з {calendar.moon_cycle}</div>
+            </div>
+
+            {/* Controls — master only */}
+            {isMaster && (
+                <div>
+                    <FieldRow label="Рік"    field="year"  isYear />
+                    <FieldRow label="Місяць" field="month" min={1} max={12} />
+                    <FieldRow label="День"   field="day"   min={1} max={30} />
+                    <FieldRow label="Година" field="hour"  min={0} max={23} />
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid #1a1510', marginTop: 4 }}>
+                        <span style={{ fontSize: 9, color: '#555' }}>Цикл місяця (днів)</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <button style={calStepBtnStyle} onClick={() => onChange({ ...calendar, moon_cycle: Math.max(4, calendar.moon_cycle - 1) })}>◀</button>
+                            <span style={{ fontSize: 12, color: '#aaa', minWidth: 24, textAlign: 'center' }}>{calendar.moon_cycle}</span>
+                            <button style={calStepBtnStyle} onClick={() => onChange({ ...calendar, moon_cycle: Math.min(60, calendar.moon_cycle + 1) })}>▶</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+};
+
 const CONDITIONS = [
     { id: 'blinded',       icon: '🚫', label: 'Сліпий'          },
     { id: 'charmed',       icon: '💕', label: 'Зачарований'     },
@@ -367,9 +452,12 @@ const GameTable = () => {
     const [contextMenu, setContextMenu] = useState(null);
     // { screenX, screenY, canvasX, canvasY, type: 'canvas'|'token'|'image', objectId }
 
+    const [calendar, setCalendar] = useState(CALENDAR_DEFAULTS);
+
     const [showScenesPanel, setShowScenesPanel] = useState(false);
     const [diceOpen,        setDiceOpen]        = useState(true);
     const [musicOpen,       setMusicOpen]       = useState(false);
+    const [calOpen,         setCalOpen]         = useState(true);
     const [playersOpen,     setPlayersOpen]     = useState(true);
     const [initiativeOpen,  setInitiativeOpen]  = useState(true);
     const [logOpen,         setLogOpen]         = useState(true);
@@ -479,6 +567,8 @@ const GameTable = () => {
                     setInitiativeVisible(init.visible ?? false);
                 }
                 if (data.payload.music) setMusic(m => ({ ...m, ...data.payload.music, tracks: data.payload.music.tracks ?? m.tracks ?? [] }));
+                if (data.payload.calendar && Object.keys(data.payload.calendar).length > 0)
+                    setCalendar(c => ({ ...CALENDAR_DEFAULTS, ...c, ...data.payload.calendar }));
                 break;
             case 'drag_preview':
                 // Sent by others during drag — server never echoes this back to the sender,
@@ -560,6 +650,9 @@ const GameTable = () => {
                 break;
             case 'music_update':
                 setMusic(prev => ({ ...prev, ...data.payload, tracks: data.payload.tracks ?? prev.tracks ?? [] }));
+                break;
+            case 'update_calendar':
+                setCalendar(prev => ({ ...prev, ...data.payload }));
                 break;
             default: break;
         }
@@ -802,6 +895,12 @@ const GameTable = () => {
         sendInitiative(newList, initiativeTurnId, initiativeRound, initiativeVisible);
         setEditingInitName(null);
     };
+
+    // ── Calendar ──────────────────────────────────────────────────────────────
+    const handleCalendarChange = useCallback((cal) => {
+        setCalendar(cal);
+        wsSend('update_calendar', cal);
+    }, [wsSend]);
 
     // ── Music handlers ────────────────────────────────────────────────────────
     const sendMusic = useCallback((data) => {
@@ -1903,6 +2002,21 @@ const GameTable = () => {
                             <span style={{ fontSize: 9, color: '#555', width: 24, textAlign: 'right', flexShrink: 0 }}>{volume}%</span>
                         </div>
                         </>)}
+                    </div>
+
+                    {/* Calendar */}
+                    <div style={{ padding: '12px', borderBottom: '1px solid #2a2015' }}>
+                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: calOpen ? '10px' : 0 }} onClick={() => setCalOpen(p => !p)}>
+                            <span>🗓 Календар</span>
+                            <span style={{ fontSize: 9, opacity: 0.5 }}>{calOpen ? '▲' : '▼'}</span>
+                        </div>
+                        {calOpen && (
+                            <CalendarPanel
+                                calendar={calendar}
+                                onChange={handleCalendarChange}
+                                isMaster={isMaster}
+                            />
+                        )}
                     </div>
 
                     {/* Players section */}

@@ -75,6 +75,8 @@ class TableConsumer(AsyncWebsocketConsumer):
             'update_initiative': self.handle_update_initiative,
             # ── Музика ──
             'update_music': self.handle_update_music,
+            # ── Календар ──
+            'update_calendar': self.handle_update_calendar,
         }
         # character_hp_changed is only sent server→client (from characters/views.py), not client→server
         handler = handlers.get(msg_type)
@@ -265,9 +267,22 @@ class TableConsumer(AsyncWebsocketConsumer):
             'message': {'type': 'music_update', 'payload': payload}
         })
 
+    async def handle_update_calendar(self, payload):
+        if not await self.is_master():
+            return
+        await self.save_calendar(payload)
+        await self.channel_layer.group_send(self.room_group, {
+            'type':    'broadcast',
+            'message': {'type': 'update_calendar', 'payload': payload}
+        })
+
     @database_sync_to_async
     def save_music(self, music_data):
         GameSession.objects.filter(code=self.session_code).update(music_data=music_data)
+
+    @database_sync_to_async
+    def save_calendar(self, calendar_data):
+        GameSession.objects.filter(code=self.session_code).update(calendar_data=calendar_data)
 
     @database_sync_to_async
     def save_initiative(self, data):
@@ -358,6 +373,7 @@ class TableConsumer(AsyncWebsocketConsumer):
                 'walls':           _normalize_walls(list(active.walls)) if active else [],
                 'initiative':      session.initiative_data or {},
                 'music':           session.music_data or {},
+                'calendar':        session.calendar_data or {},
                 'grid': {
                     'enabled': active.grid_enabled,
                     'snap':    active.grid_snap,
