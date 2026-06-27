@@ -1892,12 +1892,11 @@ const GameTable = () => {
                                     const sy = rulerStart.y * camera.zoom + camera.y;
                                     const ex = rulerEnd.x * camera.zoom + camera.x;
                                     const ey = rulerEnd.y * camera.zoom + camera.y;
-                                    const dx = rulerEnd.x - rulerStart.x;
-                                    const dy = rulerEnd.y - rulerStart.y;
-                                    const distPx = Math.sqrt(dx * dx + dy * dy);
                                     const cellSize = grid.size || 60;
-                                    const cells = Math.round(distPx / cellSize * 10) / 10;
-                                    const ft = Math.round(cells * 5);
+                                    const dCellX = Math.round(Math.abs(rulerEnd.x - rulerStart.x) / cellSize);
+                                    const dCellY = Math.round(Math.abs(rulerEnd.y - rulerStart.y) / cellSize);
+                                    const cells = Math.max(dCellX, dCellY);
+                                    const ft = cells * 5;
                                     const mx = (sx + ex) / 2;
                                     const my = (sy + ey) / 2;
                                     return (
@@ -1994,6 +1993,22 @@ const GameTable = () => {
                                         <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}>+</button>
                                         <button style={{ ...toolBtnStyle, fontSize: '11px', color: '#888' }} onClick={resetCamera}>Reset</button>
                                         <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 0.8, ZOOM_MIN, ZOOM_MAX) }))}>-</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Player toolbar — ruler + zoom */}
+                            {!isMaster && (
+                                <div style={toolbarStyle}>
+                                    <button
+                                        style={{ ...toolBtnStyle, color: rulerMode ? '#64b5f6' : '#ccc', borderColor: rulerMode ? '#64b5f6' : '#3a2e1e', backgroundColor: rulerMode ? '#001a2a' : 'transparent', fontWeight: rulerMode ? '600' : 'normal' }}
+                                        onClick={() => { setRulerMode(p => !p); setRulerStart(null); setRulerEnd(null); }}
+                                        title="Лінійка — клік і тягни для вимірювання відстані"
+                                    >📏 Ruler</button>
+                                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera(c => ({ ...c, zoom: clamp(c.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}>+</button>
+                                        <button style={{ ...toolBtnStyle, fontSize: '11px', color: '#888' }} onClick={resetCamera}>Reset</button>
+                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera(c => ({ ...c, zoom: clamp(c.zoom * 0.8, ZOOM_MIN, ZOOM_MAX) }))}>-</button>
                                     </div>
                                 </div>
                             )}
