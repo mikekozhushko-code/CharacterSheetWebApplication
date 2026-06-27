@@ -1432,6 +1432,25 @@ const GameTable = () => {
         setObjects(prev => { const u = [...prev, copy]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
+    const handleCtxAddToInitiative = () => {
+        const obj = objects.find(o => o.id === contextMenu.objectId);
+        closeContextMenu();
+        if (!obj || obj.type !== 'token') return;
+        if (initiativeList.find(e => e.token_id === obj.id)) return;
+        const entry = {
+            id: String(obj.id),
+            name: obj.label || 'Токен',
+            initiative: rollDice(20),
+            hp_current: obj.hp_current ?? null,
+            hp_max: obj.hp_max ?? null,
+            character_id: obj.character_id ?? null,
+            token_id: obj.id,
+        };
+        const newList = [...initiativeList, entry].sort((a, b) => b.initiative - a.initiative);
+        setInitiativeList(newList);
+        sendInitiative(newList, initiativeTurnId, initiativeRound, initiativeVisible);
+    };
+
     const handleCtxToggleCondition = (conditionId) => {
         const id = contextMenu.objectId;
         setObjects(prev => {
@@ -2362,6 +2381,13 @@ const GameTable = () => {
                             <CtxItem icon="📋" label="Копіювати" onClick={handleCtxCopy} />
                             {obj?.type === 'token' && (
                                 <>
+                                    <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
+                                    <CtxItem
+                                        icon="⚔"
+                                        label={initiativeList.find(e => e.token_id === obj?.id) ? 'В ініціативі' : 'Додати до ініціативи'}
+                                        onClick={handleCtxAddToInitiative}
+                                        disabled={!!initiativeList.find(e => e.token_id === obj?.id)}
+                                    />
                                     <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
                                     <div style={{ padding: '2px 10px 4px', fontSize: 10, color: '#888', letterSpacing: 1 }}>УМОВИ</div>
                                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, padding: '0 6px 6px' }}>
