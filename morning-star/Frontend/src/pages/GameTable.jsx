@@ -1116,10 +1116,11 @@ const GameTable = () => {
     // Tab: tap → ping, hold → temporary ruler
     useEffect(() => {
         const onKeyDown = (e) => {
-            if (e.key !== 'Tab' || e.repeat) return;
+            if (e.key !== 'Tab') return;
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
             e.preventDefault();
+            if (e.repeat) return;
             tabDownRef.current = Date.now();
             setTimeout(() => {
                 if (tabDownRef.current !== null) {
