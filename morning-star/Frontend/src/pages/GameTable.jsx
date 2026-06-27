@@ -1758,11 +1758,6 @@ const GameTable = () => {
                     {session.has_wiki && (
                         <button style={wikiBtn} onClick={() => window.open(`/wiki/${session.id}`, '_blank')}>📖 Wiki</button>
                     )}
-                    <button
-                        style={{ ...toolBtnStyle, color: rulerMode ? '#64b5f6' : '#ccc', borderColor: rulerMode ? '#64b5f6' : '#3a2e1e', backgroundColor: rulerMode ? '#001a2a' : 'transparent', fontWeight: rulerMode ? '600' : 'normal' }}
-                        onClick={() => { setRulerMode(p => !p); setRulerStart(null); setRulerEnd(null); setFogMode(false); setWallMode(false); }}
-                        title="Лінійка"
-                    >📏 Ruler</button>
                     <button onClick={() => navigate('/table')} style={btnDangerStyle}>✕ Leave</button>
                 </div>
             </div>
