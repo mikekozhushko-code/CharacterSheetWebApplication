@@ -2392,7 +2392,7 @@ const GameTable = () => {
 };
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const wrapperStyle       = { display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: '#0d0d0d', color: '#e0d6c8', overflow: 'hidden' };
+const wrapperStyle       = { display: 'flex', flexDirection: 'column', width: '100%', height: '100vh', backgroundColor: '#0d0d0d', color: '#e0d6c8', overflow: 'hidden' };
 const topBarStyle        = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 18px', backgroundColor: '#141210', borderBottom: '1px solid #3a2515', flexShrink: 0, minHeight: 46 };
 const sessionCodeStyle   = { backgroundColor: '#0d0d0d', border: '1px solid #5e3a03', borderRadius: '6px', padding: '3px 10px', color: '#ffc400', letterSpacing: '3px', fontSize: '13px', fontFamily: 'monospace' };
 const dmBadgeStyle       = { fontSize: '11px', color: '#ffc400', backgroundColor: '#2a1700', border: '1px solid #5e3a03', padding: '2px 8px', borderRadius: '4px', letterSpacing: '0.5px' };
@@ -2404,7 +2404,7 @@ const sceneItemStyle     = { display: 'flex', alignItems: 'center', gap: '4px', 
 const sceneDeleteBtnStyle= { background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: '16px', lineHeight: 1, padding: '0 2px', flexShrink: 0, transition: 'color 0.1s' };
 const addSceneBtnStyle   = { backgroundColor: 'transparent', color: '#666', border: '1px dashed #3a2515', borderRadius: '6px', padding: '7px', cursor: 'pointer', fontSize: '12px', textAlign: 'center', marginTop: '2px', transition: 'all 0.12s' };
 const renameInputStyle   = { flex: 1, background: 'transparent', border: 'none', color: '#ffc400', fontSize: '12px', outline: 'none', width: '100%' };
-const canvasWrapperStyle = { display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' };
+const canvasWrapperStyle = { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, overflow: 'hidden' };
 const viewportStyle      = { flex: 1, overflow: 'hidden', position: 'relative', backgroundColor: '#0e0b08' };
 const tokenLabelStyle    = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffc400', fontSize: '11px', textAlign: 'center', padding: '4px' };
 const resizeHandleStyle  = { position: 'absolute', right: 0, bottom: 0, width: '10px', height: '10px', backgroundColor: '#ffc400', cursor: 'nwse-resize', borderRadius: '2px 0 2px 0' };
