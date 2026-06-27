@@ -1982,14 +1982,6 @@ const GameTable = () => {
                     )}
                 </div>
 
-                {/* Right panel toggle */}
-                <button
-                    className="gt-scenes-toggle"
-                    onClick={() => setShowRightPanel(p => !p)}
-                    style={rightToggleBtnStyle}
-                    title={showRightPanel ? 'Сховати панель' : 'Показати панель'}
-                >{showRightPanel ? '▶' : '◀'}</button>
-
                 {/* Right panel */}
                 {showRightPanel && <div style={rightPanelStyle} className="gt-right-panel">
 
@@ -2308,6 +2300,14 @@ const GameTable = () => {
                         )}
                     </div>
                 </div>}
+
+                {/* Right panel toggle */}
+                <button
+                    className="gt-scenes-toggle"
+                    onClick={() => setShowRightPanel(p => !p)}
+                    style={rightToggleBtnStyle}
+                    title={showRightPanel ? 'Сховати панель' : 'Показати панель'}
+                >{showRightPanel ? '▶' : '◀'}</button>
             </div>
         </div>
         {/* Hidden YouTube player — renders after session loads */}
