@@ -393,14 +393,12 @@ const CalendarPanel = ({ calendar, onChange, onClose }) => {
                 ))}
             </div>
 
-            {/* ── Day grid (7 cols, real month length) ── */}
+            {/* ── Day grid (7 cols × 6 rows = 42 cells fixed, prevents resize) ── */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, marginBottom: 10 }}>
-                {/* Empty offset cells for first-day-of-week */}
-                {Array.from({ length: startWeekDay }, (_, i) => (
-                    <div key={`e${i}`} />
-                ))}
-                {Array.from({ length: daysInMonth }, (_, i) => {
-                    const day    = i + 1;
+                {Array.from({ length: 42 }, (_, i) => {
+                    const day    = i - startWeekDay + 1;
+                    const valid  = day >= 1 && day <= daysInMonth;
+                    if (!valid) return <div key={i} style={{ height: 30 }} />;
                     const active = day === calendar.day;
                     const mark   = dayMark(day);
                     return (
