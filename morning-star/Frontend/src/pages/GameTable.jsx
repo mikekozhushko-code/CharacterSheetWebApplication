@@ -1701,10 +1701,15 @@ const GameTable = () => {
                         </span>
                     )}
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     {session.has_wiki && (
                         <button style={wikiBtn} onClick={() => window.open(`/wiki/${session.id}`, '_blank')}>📖 Wiki</button>
                     )}
+                    <button
+                        style={{ ...toolBtnStyle, color: rulerMode ? '#64b5f6' : '#ccc', borderColor: rulerMode ? '#64b5f6' : '#3a2e1e', backgroundColor: rulerMode ? '#001a2a' : 'transparent', fontWeight: rulerMode ? '600' : 'normal' }}
+                        onClick={() => { setRulerMode(p => !p); setRulerStart(null); setRulerEnd(null); setFogMode(false); setWallMode(false); }}
+                        title="Лінійка"
+                    >📏 Ruler</button>
                     <button onClick={() => navigate('/table')} style={btnDangerStyle}>✕ Leave</button>
                 </div>
             </div>
@@ -1965,12 +1970,6 @@ const GameTable = () => {
                                         >✕ Walls</button>
                                     )}
 
-                                    <button
-                                        style={{ ...toolBtnStyle, color: rulerMode ? '#64b5f6' : '#ccc', borderColor: rulerMode ? '#64b5f6' : '#3a2e1e', backgroundColor: rulerMode ? '#001a2a' : 'transparent', fontWeight: rulerMode ? '600' : 'normal' }}
-                                        onClick={() => { setRulerMode(p => !p); setRulerStart(null); setRulerEnd(null); setFogMode(false); setWallMode(false); }}
-                                        title="Лінійка — клік і тягни для вимірювання відстані"
-                                    >📏 Ruler</button>
-
                                     {/* Calendar button */}
                                     <div style={{ position: 'relative' }}>
                                         <button
@@ -1997,21 +1996,7 @@ const GameTable = () => {
                                 </div>
                             )}
 
-                            {/* Player toolbar — ruler + zoom */}
-                            {!isMaster && (
-                                <div style={toolbarStyle}>
-                                    <button
-                                        style={{ ...toolBtnStyle, color: rulerMode ? '#64b5f6' : '#ccc', borderColor: rulerMode ? '#64b5f6' : '#3a2e1e', backgroundColor: rulerMode ? '#001a2a' : 'transparent', fontWeight: rulerMode ? '600' : 'normal' }}
-                                        onClick={() => { setRulerMode(p => !p); setRulerStart(null); setRulerEnd(null); }}
-                                        title="Лінійка — клік і тягни для вимірювання відстані"
-                                    >📏 Ruler</button>
-                                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px', alignItems: 'center' }}>
-                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera(c => ({ ...c, zoom: clamp(c.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}>+</button>
-                                        <button style={{ ...toolBtnStyle, fontSize: '11px', color: '#888' }} onClick={resetCamera}>Reset</button>
-                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera(c => ({ ...c, zoom: clamp(c.zoom * 0.8, ZOOM_MIN, ZOOM_MAX) }))}>-</button>
-                                    </div>
-                                </div>
-                            )}
+
                         </>
                     )}
                 </div>
