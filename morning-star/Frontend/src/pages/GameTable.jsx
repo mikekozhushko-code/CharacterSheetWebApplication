@@ -518,12 +518,12 @@ const GameTable = () => {
     const draggingRef        = useRef(null); // mirrors dragging state for WS handler closure
     const dragPosRef         = useRef(null); // { id, x, y } — always-current drag position
     const suppressMoveRef    = useRef(null); // { id, until } — ignore echoes after drop
-    const wallHistoryRef     = useRef([]);   // undo/redo stacks for walls
-    const wallHistoryIdxRef  = useRef(-1);
-    const fogHistoryRef      = useRef([]);   // undo/redo stacks for fog
-    const fogHistoryIdxRef   = useRef(-1);
-    const wallModeRef        = useRef(false);
-    const fogModeRef         = useRef(false);
+    const undoStackRef       = useRef([]);   // [{ type: 'tokens'|'walls'|'fog', state }] — master-only global undo
+    const redoStackRef       = useRef([]);
+    const objectsRef         = useRef([]);   // mirrors `objects` state, read at undo/redo-snapshot time
+    const dragUndoSnapshotRef = useRef(null); // objects array as it was before the current drag/resize gesture
+    const wallsRef           = useRef([]);   // mirrors `walls` state
+    const fogZonesRef        = useRef([]);   // mirrors `fogZones` state
     const visPolygonsRef     = useRef([]); // cached per-token visibility polygons, recomputed only on objects/walls change
 
     // ── State ─────────────────────────────────────────────────────────────────
@@ -607,6 +607,9 @@ const GameTable = () => {
     const fogStartRef    = useRef(null);
     const activeSceneIdRef = useRef(activeSceneId);
     useEffect(() => { activeSceneIdRef.current = activeSceneId; }, [activeSceneId]);
+    useEffect(() => { objectsRef.current = objects; }, [objects]);
+    useEffect(() => { wallsRef.current = walls; }, [walls]);
+    useEffect(() => { fogZonesRef.current = fogZones; }, [fogZones]);
 
     // ── YouTube IFrame API setup ───────────────────────────────────────────────
     useEffect(() => {
@@ -909,65 +912,59 @@ const GameTable = () => {
         wsSend('update_grid', { grid: newGrid, scene_id: activeSceneIdRef.current });
     };
 
-    // ── Fog of War ────────────────────────────────────────────────────────────
-    const pushHistory = (histRef, idxRef, state) => {
-        const trimmed = histRef.current.slice(0, idxRef.current + 1);
-        histRef.current = [...trimmed, state].slice(-50);
-        idxRef.current = histRef.current.length - 1;
+    // ── Master-only global undo/redo (tokens + walls + fog, one shared stack) ──
+    const pushUndo = (type, prevState) => {
+        undoStackRef.current.push({ type, state: prevState });
+        if (undoStackRef.current.length > 50) undoStackRef.current.shift();
+        redoStackRef.current = [];
     };
 
-    const handleUpdateFog = useCallback((zones, skipHistory = false) => {
-        if (!skipHistory) pushHistory(fogHistoryRef, fogHistoryIdxRef, zones);
+    const applyHistoryEntry = useCallback(({ type, state }) => {
+        if (type === 'tokens') {
+            setObjects(state);
+            wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: state });
+        } else if (type === 'walls') {
+            setWalls(state);
+            wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: state });
+        } else if (type === 'fog') {
+            setFogZones(state);
+            wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: state });
+        }
+    }, [wsSend]);
+
+    const currentStateFor = (type) => type === 'tokens' ? objectsRef.current : type === 'walls' ? wallsRef.current : fogZonesRef.current;
+
+    const undoLast = useCallback(() => {
+        const entry = undoStackRef.current.pop();
+        if (!entry) return;
+        redoStackRef.current.push({ type: entry.type, state: currentStateFor(entry.type) });
+        applyHistoryEntry(entry);
+    }, [applyHistoryEntry]);
+
+    const redoLast = useCallback(() => {
+        const entry = redoStackRef.current.pop();
+        if (!entry) return;
+        undoStackRef.current.push({ type: entry.type, state: currentStateFor(entry.type) });
+        applyHistoryEntry(entry);
+    }, [applyHistoryEntry]);
+
+    // ── Fog of War ────────────────────────────────────────────────────────────
+    const handleUpdateFog = useCallback((zones) => {
+        pushUndo('fog', fogZonesRef.current);
         setFogZones(zones);
         wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: zones });
     }, [wsSend]);
 
     const handleClearFog = () => handleUpdateFog([]);
 
-    const undoFog = useCallback(() => {
-        const idx = fogHistoryIdxRef.current;
-        if (idx <= 0) return;
-        fogHistoryIdxRef.current--;
-        const prev = fogHistoryRef.current[fogHistoryIdxRef.current];
-        setFogZones(prev);
-        wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: prev });
-    }, [wsSend]);
-
-    const redoFog = useCallback(() => {
-        const idx = fogHistoryIdxRef.current;
-        if (idx >= fogHistoryRef.current.length - 1) return;
-        fogHistoryIdxRef.current++;
-        const next = fogHistoryRef.current[fogHistoryIdxRef.current];
-        setFogZones(next);
-        wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: next });
-    }, [wsSend]);
-
     // ── Walls ─────────────────────────────────────────────────────────────────
-    const handleUpdateWalls = useCallback((updated, skipHistory = false) => {
-        if (!skipHistory) pushHistory(wallHistoryRef, wallHistoryIdxRef, updated);
+    const handleUpdateWalls = useCallback((updated) => {
+        pushUndo('walls', wallsRef.current);
         setWalls(updated);
         wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: updated });
     }, [wsSend]);
 
     const handleClearWalls = () => handleUpdateWalls([]);
-
-    const undoWalls = useCallback(() => {
-        const idx = wallHistoryIdxRef.current;
-        if (idx <= 0) return;
-        wallHistoryIdxRef.current--;
-        const prev = wallHistoryRef.current[wallHistoryIdxRef.current];
-        setWalls(prev);
-        wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: prev });
-    }, [wsSend]);
-
-    const redoWalls = useCallback(() => {
-        const idx = wallHistoryIdxRef.current;
-        if (idx >= wallHistoryRef.current.length - 1) return;
-        wallHistoryIdxRef.current++;
-        const next = wallHistoryRef.current[wallHistoryIdxRef.current];
-        setWalls(next);
-        wsSend('update_walls', { scene_id: activeSceneIdRef.current, walls: next });
-    }, [wsSend]);
 
     // ── Initiative tracker ────────────────────────────────────────────────────
     const sendInitiative = useCallback((list, turnId, round, visible) => {
@@ -1215,9 +1212,6 @@ const GameTable = () => {
         return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
     }, [contextMenu]);
 
-    // Keep mode refs in sync for keyboard handler
-    useEffect(() => { wallModeRef.current = wallMode; }, [wallMode]);
-    useEffect(() => { fogModeRef.current  = fogMode;  }, [fogMode]);
 
     // Escape = cancel, Backspace = undo last point (wall mode)
     useEffect(() => {
@@ -1231,8 +1225,9 @@ const GameTable = () => {
         return () => window.removeEventListener('keydown', onKey);
     }, [wallMode, wallPts.length]);
 
-    // Ctrl+Z / Ctrl+Y — undo/redo walls and fog (global, ignores inputs)
+    // Ctrl+Z / Ctrl+Y — global undo/redo (tokens + walls + fog), майстер-only
     useEffect(() => {
+        if (!isMaster) return;
         const onKey = (e) => {
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -1240,14 +1235,14 @@ const GameTable = () => {
             const isRedo = e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'z'));
             if (!isUndo && !isRedo) return;
             e.preventDefault();
-            if (wallModeRef.current) { isUndo ? undoWalls() : redoWalls(); }
-            else if (fogModeRef.current) { isUndo ? undoFog() : redoFog(); }
+            isUndo ? undoLast() : redoLast();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [undoWalls, redoWalls, undoFog, redoFog]);
+    }, [isMaster, undoLast, redoLast]);
 
     const handleUpdateTokenVision = (tokenId, vision) => {
+        pushUndo('tokens', objectsRef.current);
         setObjects((prev) => {
             const updated = prev.map((o) => o.id === tokenId ? { ...o, vision } : o);
             wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: updated });
@@ -1467,6 +1462,7 @@ const GameTable = () => {
             pendingDropPosRef.current = null;
             const pos  = drop ? snapToGrid(drop.x - 100, drop.y - 75) : snapToGrid(200, 200);
             const newObj = { id: Date.now(), type: 'image', ...pos, w: 200, h: 150, src, label: file.name };
+            pushUndo('tokens', objectsRef.current);
             setObjects((prev) => { const u = [...prev, newObj]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         } catch (err) {
             alert(err.message || 'Помилка завантаження зображення');
@@ -1486,6 +1482,7 @@ const GameTable = () => {
             pendingDropPosRef.current = null;
             const pos  = drop ? snapToGrid(drop.x - grid.size / 2, drop.y - grid.size / 2) : snapToGrid(200, 200);
             const newToken = { id: Date.now(), type: 'token', ...pos, w: grid.size, h: grid.size, src, label: file.name.replace(/\.[^.]+$/, '') };
+            pushUndo('tokens', objectsRef.current);
             setObjects((prev) => { const u = [...prev, newToken]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         } catch (err) {
             alert(err.message || 'Помилка завантаження токена');
@@ -1496,6 +1493,7 @@ const GameTable = () => {
 
     const handleDelete = () => {
         if (!selectedId) return;
+        pushUndo('tokens', objectsRef.current);
         setObjects((prev) => { const u = prev.filter((o) => o.id !== selectedId); wsSend('delete_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         setSelectedId(null);
     };
@@ -1532,6 +1530,7 @@ const GameTable = () => {
     const handleCtxDelete = () => {
         const id = contextMenu.objectId;
         closeContextMenu();
+        pushUndo('tokens', objectsRef.current);
         setObjects(prev => { const u = prev.filter(o => o.id !== id); wsSend('delete_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
         if (selectedId === id) setSelectedId(null);
     };
@@ -1539,12 +1538,14 @@ const GameTable = () => {
     const handleCtxToggleLock = () => {
         const id = contextMenu.objectId;
         closeContextMenu();
+        pushUndo('tokens', objectsRef.current);
         setObjects(prev => { const u = prev.map(o => o.id === id ? { ...o, locked: !o.locked } : o); wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
     const handleCtxToggleHide = () => {
         const id = contextMenu.objectId;
         closeContextMenu();
+        pushUndo('tokens', objectsRef.current);
         setObjects(prev => { const u = prev.map(o => o.id === id ? { ...o, hidden: !o.hidden } : o); wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
@@ -1554,6 +1555,7 @@ const GameTable = () => {
         const original = objects.find(o => o.id === id);
         if (!original) return;
         const copy = { ...original, id: Date.now(), x: original.x + 20, y: original.y + 20 };
+        pushUndo('tokens', objectsRef.current);
         setObjects(prev => { const u = [...prev, copy]; wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u }); return u; });
     };
 
@@ -1578,6 +1580,7 @@ const GameTable = () => {
 
     const handleCtxToggleCondition = (conditionId) => {
         const id = contextMenu.objectId;
+        pushUndo('tokens', objectsRef.current);
         setObjects(prev => {
             const u = prev.map(o => {
                 if (o.id !== id) return o;
@@ -1618,6 +1621,7 @@ const GameTable = () => {
             hp_current:   player.hp_current,
             hp_max:       player.hp_max,
         };
+        pushUndo('tokens', objectsRef.current);
         setObjects((prev) => {
             const u = [...prev, newToken];
             wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u });
@@ -1713,6 +1717,7 @@ const GameTable = () => {
         if (!obj) { setSelectedId(null); return; }
         setSelectedId(obj.id);
         if (obj.locked) return; // locked — nobody drags
+        dragUndoSnapshotRef.current = objectsRef.current; // committed in onMouseUp only if it actually changed
         if (isMaster && isResizeHandle(obj, x, y)) {
             setResizing({ id: obj.id, startX: x, startY: y, startW: obj.w, startH: obj.h });
             return;
@@ -1737,19 +1742,16 @@ const GameTable = () => {
         }
         if (activeDrag) {
             const pos = snapToGrid(x - activeDrag.offsetX, y - activeDrag.offsetY);
-            // bx/by capture the wall-adjusted position from inside the setState callback
-            // (updater runs synchronously, so they're ready for the wsSend below).
-            let bx = pos.x, by = pos.y;
-            setObjects((prev) => {
-                const token = prev.find(o => o.id === activeDrag.id);
-                if (!token || token.type !== 'token' || walls.length === 0) {
-                    bx = pos.x; by = pos.y;
-                    return prev.map(o => o.id === activeDrag.id ? { ...o, ...pos } : o);
-                }
+            // Collision math runs against objectsRef (always current) BEFORE calling setObjects —
+            // React 18+ does not run the setState updater synchronously inline, so mutating an
+            // outer bx/by from inside the updater and reading it right after was reading stale values.
+            const token = objectsRef.current.find(o => o.id === activeDrag.id);
+            let fx = pos.x, fy = pos.y;
+            if (token && token.type === 'token' && walls.length > 0) {
                 const blocked = (nx, ny) => walls.some(w => wallBlocksRect(w, nx, ny, token.w, token.h));
                 const dx = pos.x - token.x;
                 const dy = pos.y - token.y;
-                let fx = token.x, fy = token.y;
+                fx = token.x; fy = token.y;
 
                 if (!blocked(pos.x, pos.y)) {
                     fx = pos.x; fy = pos.y;
@@ -1778,10 +1780,10 @@ const GameTable = () => {
                         else if (!blocked(token.x, pos.y)) fy = pos.y;
                     }
                 }
+            }
 
-                bx = fx; by = fy;
-                return prev.map(o => o.id === activeDrag.id ? { ...o, x: fx, y: fy } : o);
-            });
+            const bx = fx, by = fy;
+            setObjects((prev) => prev.map(o => o.id === activeDrag.id ? { ...o, x: fx, y: fy } : o));
 
             dragPosRef.current = { id: activeDrag.id, x: bx, y: by };
             const now = Date.now();
@@ -1805,10 +1807,14 @@ const GameTable = () => {
         }
         if (resizing) wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: objects });
         if (dragging || resizing) {
+            if (dragUndoSnapshotRef.current && JSON.stringify(dragUndoSnapshotRef.current) !== JSON.stringify(objects)) {
+                pushUndo('tokens', dragUndoSnapshotRef.current);
+            }
             setScenes((prev) => prev.map((s) =>
                 s.id === activeSceneIdRef.current ? { ...s, tokens: objects } : s
             ));
         }
+        dragUndoSnapshotRef.current = null;
         draggingRef.current = null;
         setDragging(null);
         setResizing(null);
