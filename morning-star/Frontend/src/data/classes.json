@@ -1,0 +1,778 @@
+[
+  {
+    "id": "barbarian",
+    "name": "Barbarian",
+    "emoji": "🪓",
+    "description": "A fierce warrior who can enter a battle rage, drawing on primal ferocity to fight with reckless power. Barbarians are tough front-line fighters who trade defensive finesse for raw damage and survivability.",
+    "hitDie": "d12",
+    "primaryAbility": "Strength",
+    "savingThrows": ["Strength", "Constitution"],
+    "armorProficiencies": "Light armor, medium armor, shields",
+    "weaponProficiencies": "Simple weapons, martial weapons",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: Animal Handling, Athletics, Intimidation, Nature, Perception, Survival",
+    "startingEquipment": [
+      "A greataxe or any martial melee weapon",
+      "Two handaxes or any simple weapon",
+      "An explorer's pack and four javelins"
+    ],
+    "spellcasting": null,
+    "features": [
+      { "level": 1, "name": "Rage", "description": "In battle you fight with primal ferocity. On your turn you can enter a rage as a bonus action, gaining advantage on Strength checks and saves, extra melee damage, and resistance to bludgeoning, piercing, and slashing damage." },
+      { "level": 1, "name": "Unarmored Defense", "description": "While not wearing armor, your AC equals 10 + your Dexterity modifier + your Constitution modifier." },
+      { "level": 2, "name": "Reckless Attack", "description": "You can attack recklessly, giving you advantage on melee weapon attack rolls using Strength, but attacks against you have advantage until your next turn." },
+      { "level": 2, "name": "Danger Sense", "description": "You have advantage on Dexterity saving throws against effects you can see, such as traps and spells." },
+      { "level": 3, "name": "Primal Path", "description": "You choose a path that shapes the nature of your rage, such as the Path of the Berserker or the Path of the Totem Warrior." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Primal Path",
+    "subclasses": [
+      {
+        "name": "Path of the Berserker",
+        "description": "For some barbarians, rage is a means to an end — that end being violence. The Path of the Berserker is a path of untrammeled fury.",
+        "features": [
+          { "level": 3, "name": "Frenzy", "description": "While raging, you can go into a frenzy, making one extra melee weapon attack as a bonus action on each of your turns; when the rage ends, you suffer a level of exhaustion." },
+          { "level": 6, "name": "Mindless Rage", "description": "You can't be charmed or frightened while raging; if you're already charmed or frightened when you start raging, the effect is suspended for the duration." },
+          { "level": 10, "name": "Intimidating Presence", "description": "You can use your action to frighten someone with your menacing presence." },
+          { "level": 14, "name": "Retaliation", "description": "When you take damage from a creature within 5 feet of you, you can use your reaction to make a melee weapon attack against it." }
+        ]
+      },
+      {
+        "name": "Path of the Totem Warrior",
+        "description": "A path steeped in primal magic that fuses a barbarian's spirit with the spirit of an animal, granting them supernatural gifts.",
+        "features": [
+          { "level": 3, "name": "Spirit Seeker & Totem Spirit", "description": "You gain the ability to cast Beast Sense and Commune with Nature as rituals, and you choose a totem animal (Bear, Eagle, or Wolf) that grants a passive combat benefit while you rage." },
+          { "level": 6, "name": "Aspect of the Beast", "description": "You gain a permanent magical benefit determined by whichever totem animal you chose at level 3 (Bear, Eagle, or Wolf) — for example, the Bear aspect lets you carry and drag much more weight than normal and gives advantage on Strength checks to push, pull, lift, or break objects." },
+          { "level": 10, "name": "Spirit Walker", "description": "You can cast Commune with Nature as a ritual." },
+          { "level": 14, "name": "Totemic Attunement", "description": "You gain another combat benefit tied to your totem animal while raging." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bard",
+    "name": "Bard",
+    "emoji": "🎻",
+    "description": "An inspiring magician whose power echoes the music of creation. Bards weave magic through words and music to inspire allies, demoralize foes, manipulate minds, and heal wounds.",
+    "hitDie": "d8",
+    "primaryAbility": "Charisma",
+    "savingThrows": ["Dexterity", "Charisma"],
+    "armorProficiencies": "Light armor",
+    "weaponProficiencies": "Simple weapons, hand crossbows, longswords, rapiers, shortswords",
+    "toolProficiencies": "Three musical instruments of your choice",
+    "skillChoices": "Choose any 3 skills (Bards can pick from the full skill list)",
+    "startingEquipment": [
+      "A rapier, a longsword, or any simple weapon",
+      "A diplomat's pack or an entertainer's pack",
+      "A lute or any other musical instrument, leather armor, and a dagger"
+    ],
+    "spellcasting": { "ability": "Charisma", "note": "Bards know a set number of spells from the bard spell list and can cast them using Charisma; spell slots follow the full-caster progression." },
+    "features": [
+      { "level": 1, "name": "Spellcasting", "description": "You have learned to untangle and reshape the fabric of reality using words and music. You know a number of bard spells and can cast them using spell slots." },
+      { "level": 1, "name": "Bardic Inspiration", "description": "As a bonus action, you can inspire another creature by giving it a Bardic Inspiration die (a d6). Within the next 10 minutes it can add the die to one ability check, attack roll, or saving throw." },
+      { "level": 2, "name": "Jack of All Trades", "description": "You add half your proficiency bonus, rounded down, to any ability check you make that doesn't already include your proficiency bonus." },
+      { "level": 2, "name": "Song of Rest", "description": "You can use soothing music or oration during a short rest to help allies regain additional hit points." },
+      { "level": 3, "name": "Bard College", "description": "You delve into a bard college's techniques, such as the College of Lore or the College of Valor, gaining features tied to that tradition." },
+      { "level": 3, "name": "Expertise", "description": "You choose two of your skill proficiencies; your proficiency bonus is doubled for any ability check you make that uses either of them." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Bard College",
+    "subclasses": [
+      {
+        "name": "College of Lore",
+        "description": "Bards of the College of Lore know something about most things, collecting bits of knowledge from sources as diverse as scholarly tomes and peasant tales.",
+        "features": [
+          { "level": 3, "name": "Bonus Proficiencies & Cutting Words", "description": "You gain proficiency in three additional skills, and you can expend a Bardic Inspiration die reactively to subtract from an enemy's attack roll, ability check, or damage roll." },
+          { "level": 6, "name": "Additional Magical Secrets", "description": "You learn two spells of your choice from any class's spell list." },
+          { "level": 14, "name": "Peerless Skill", "description": "You can add a Bardic Inspiration die to your own ability checks." }
+        ]
+      },
+      {
+        "name": "College of Valor",
+        "description": "Bards of the College of Valor are daring skalds whose tales keep alive the memory of the great heroes of the past, and thereby inspire fresh generations of heroes.",
+        "features": [
+          { "level": 3, "name": "Bonus Proficiencies & Combat Inspiration", "description": "You gain proficiency with medium armor, shields, and martial weapons; allies can use your Bardic Inspiration die to boost a damage roll or their AC." },
+          { "level": 6, "name": "Extra Attack", "description": "You can attack twice, instead of once, whenever you take the Attack action on your turn." },
+          { "level": 14, "name": "Battle Magic", "description": "You can make a weapon attack as a bonus action after casting a bard spell." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cleric",
+    "name": "Cleric",
+    "emoji": "✨",
+    "description": "A priestly champion who wields divine magic in service of a higher power. Clerics are versatile spellcasters who can heal allies, smite the wicked, or fill any number of other roles depending on their deity and domain.",
+    "hitDie": "d8",
+    "primaryAbility": "Wisdom",
+    "savingThrows": ["Wisdom", "Charisma"],
+    "armorProficiencies": "Light armor, medium armor, shields",
+    "weaponProficiencies": "Simple weapons",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: History, Insight, Medicine, Persuasion, Religion",
+    "startingEquipment": [
+      "A mace or a warhammer (if proficient)",
+      "Scale mail, leather armor, or chain mail (if proficient)",
+      "A light crossbow and 20 bolts, or any simple weapon",
+      "A priest's pack, a shield, and a holy symbol"
+    ],
+    "spellcasting": { "ability": "Wisdom", "note": "Clerics prepare spells from the full cleric spell list each day (number based on Wisdom modifier + level) rather than having a fixed known-spell list." },
+    "features": [
+      { "level": 1, "name": "Spellcasting", "description": "As a conduit for divine power, you can cast cleric spells, preparing them each day from the cleric spell list." },
+      { "level": 1, "name": "Divine Domain", "description": "You choose a domain related to your deity, such as Life or War, granting you additional spells and features from level 1 onward." },
+      { "level": 2, "name": "Channel Divinity", "description": "You gain the ability to channel divine energy directly from your deity to fuel magical effects, starting with Turn Undead and a domain-specific option." },
+      { "level": 5, "name": "Destroy Undead", "description": "When an undead creature fails its saving throw against your Turn Undead feature, it is destroyed instantly if its challenge rating is at or below a threshold that increases as you level up." }
+    ],
+    "subclassLevel": 1,
+    "subclassName": "Divine Domain",
+    "subclasses": [
+      {
+        "name": "Knowledge Domain",
+        "description": "Gods of knowledge value learning and understanding above all else, and their clerics preserve knowledge and use it to empower themselves.",
+        "features": [
+          { "level": 1, "name": "Blessings of Knowledge", "description": "You gain two extra languages and proficiency in two skills related to knowledge, with your proficiency bonus doubled for checks with them." },
+          { "level": 2, "name": "Channel Divinity: Knowledge of the Ages", "description": "You gain temporary proficiency with a skill or tool of your choice." },
+          { "level": 6, "name": "Channel Divinity: Read Thoughts", "description": "You can briefly read a creature's surface thoughts." },
+          { "level": 8, "name": "Potent Spellcasting", "description": "You add your Wisdom modifier to the damage of your cleric cantrips." },
+          { "level": 17, "name": "Visions of the Past", "description": "You can glimpse recent events tied to an object or place you touch." }
+        ]
+      },
+      {
+        "name": "Life Domain",
+        "description": "The Life domain focuses on the vibrant positive energy that sustains all life, and its clerics are among the best healers in the game.",
+        "features": [
+          { "level": 1, "name": "Bonus Proficiency & Disciple of Life", "description": "You gain proficiency with heavy armor, and your healing spells restore extra hit points." },
+          { "level": 2, "name": "Channel Divinity: Preserve Life", "description": "You can distribute a pool of healing among wounded creatures nearby without rolling dice." },
+          { "level": 6, "name": "Blessed Healer", "description": "When you cast a healing spell on someone else, you also regain a few hit points yourself." },
+          { "level": 8, "name": "Divine Strike", "description": "Your weapon attacks deal extra radiant damage." },
+          { "level": 17, "name": "Supreme Healing", "description": "Your healing spells restore the maximum possible number of hit points instead of rolling." }
+        ]
+      },
+      {
+        "name": "Light Domain",
+        "description": "Gods of light promote ideals of rebirth and renewal, truth, vigilance, and beauty, often being associated with the sun or fire.",
+        "features": [
+          { "level": 1, "name": "Warding Flare", "description": "You can impose disadvantage on an attack roll against you by flaring light in the attacker's eyes." },
+          { "level": 2, "name": "Channel Divinity: Radiance of the Dawn", "description": "You release sunlight that damages your foes and dispels magical darkness nearby." },
+          { "level": 6, "name": "Improved Warding Flare", "description": "You can use Warding Flare more often, and it can protect nearby allies too." },
+          { "level": 8, "name": "Potent Spellcasting", "description": "You add your Wisdom modifier to the damage of your cleric cantrips." },
+          { "level": 17, "name": "Corona of Light", "description": "You can emit an aura of bright light and gain advantage on saves against spells cast by creatures within it." }
+        ]
+      },
+      {
+        "name": "Nature Domain",
+        "description": "Gods of nature are as varied as the natural world itself, and their clerics take on some of the traits of a druid.",
+        "features": [
+          { "level": 1, "name": "Acolyte of Nature", "description": "You learn a druid cantrip of your choice and gain proficiency in one nature-related skill." },
+          { "level": 2, "name": "Channel Divinity: Charm Animals and Plants", "description": "You can briefly charm beasts and plants." },
+          { "level": 6, "name": "Dampen Elements", "description": "You can use your reaction to grant resistance against acid, cold, fire, lightning, or thunder damage to yourself or a nearby ally." },
+          { "level": 8, "name": "Divine Strike", "description": "Your weapon attacks deal extra elemental damage of a type tied to your domain." },
+          { "level": 17, "name": "Master of Nature", "description": "You can command charmed animals and plant creatures with verbal commands during combat." }
+        ]
+      },
+      {
+        "name": "Tempest Domain",
+        "description": "Gods whose portfolios include the tempest are connected to storms, sea, and sky, and their clerics thunder into battle.",
+        "features": [
+          { "level": 1, "name": "Bonus Proficiencies & Wrath of the Storm", "description": "You gain proficiency with martial weapons and heavy armor, and you can use your reaction to blast an attacker with thunder and lightning." },
+          { "level": 2, "name": "Channel Divinity: Destructive Wrath", "description": "You can turn your thunder and lightning spell damage into maximum damage." },
+          { "level": 6, "name": "Thunderbolt Strike", "description": "When you deal lightning damage to a Large or smaller creature, you can push it away from you." },
+          { "level": 8, "name": "Divine Strike", "description": "Your weapon attacks deal extra thunder damage." },
+          { "level": 17, "name": "Stormborn", "description": "You gain a flying speed equal to your walking speed whenever you're not underground or indoors." }
+        ]
+      },
+      {
+        "name": "Trickery Domain",
+        "description": "Gods of trickery are mischief-makers and instigators who love using disguise and illusion to bring about change through deception.",
+        "features": [
+          { "level": 1, "name": "Blessing of the Trickster", "description": "You can touch a willing creature to give it advantage on Dexterity (Stealth) checks." },
+          { "level": 2, "name": "Channel Divinity: Invoke Duplicity", "description": "You create an illusory duplicate of yourself for tactical tricks and misdirection." },
+          { "level": 6, "name": "Channel Divinity: Cloak of Shadows", "description": "You can become invisible as long as you remain in dim light or darkness." },
+          { "level": 8, "name": "Divine Strike", "description": "Your weapon attacks deal extra poison damage." },
+          { "level": 17, "name": "Improved Duplicity", "description": "Your illusory duplicate can split into two, further confusing your enemies." }
+        ]
+      },
+      {
+        "name": "War Domain",
+        "description": "War can take many forms, and gods of war watch over warriors and reward them for their skill and prowess in battle.",
+        "features": [
+          { "level": 1, "name": "Bonus Proficiencies & War Priest", "description": "You gain proficiency with martial weapons and heavy armor, and you can make an extra weapon attack as a bonus action a few times per day." },
+          { "level": 2, "name": "Channel Divinity: Guided Strike", "description": "You can add a bonus to an attack roll after seeing it miss." },
+          { "level": 6, "name": "Channel Divinity: War God's Blessing", "description": "You can grant a nearby ally a bonus to an attack roll." },
+          { "level": 8, "name": "Divine Strike", "description": "Your weapon attacks deal extra damage of your weapon's own type." },
+          { "level": 17, "name": "Avatar of Battle", "description": "You gain resistance to nonmagical bludgeoning, piercing, and slashing damage." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "druid",
+    "name": "Druid",
+    "emoji": "🌿",
+    "description": "A priest of the Old Faith, wielding the powers of nature and adopting animal forms. Druids protect the natural world and can transform into beasts, command the elements, and heal the land and its creatures.",
+    "hitDie": "d8",
+    "primaryAbility": "Wisdom",
+    "savingThrows": ["Intelligence", "Wisdom"],
+    "armorProficiencies": "Light armor, medium armor, shields (druids will not wear armor or use shields made of metal)",
+    "weaponProficiencies": "Clubs, daggers, darts, javelins, maces, quarterstaffs, scimitars, sickles, slings, spears",
+    "toolProficiencies": "Herbalism kit",
+    "skillChoices": "Choose 2 from: Arcana, Animal Handling, Insight, Medicine, Nature, Perception, Religion, Survival",
+    "startingEquipment": [
+      "A wooden shield or any simple weapon",
+      "A scimitar or any simple melee weapon",
+      "Leather armor, an explorer's pack, and a druidic focus"
+    ],
+    "spellcasting": { "ability": "Wisdom", "note": "Druids prepare spells from the full druid spell list each day, based on Wisdom modifier + level." },
+    "features": [
+      { "level": 1, "name": "Druidic", "description": "You know Druidic, the secret language of druids, and can leave hidden messages that only fellow druids can detect and read." },
+      { "level": 1, "name": "Spellcasting", "description": "You draw on the divine essence of nature itself, preparing druid spells each day from the druid spell list." },
+      { "level": 2, "name": "Wild Shape", "description": "You can use your action to magically assume the shape of a beast you have seen before, a set number of times per rest, gaining that beast's statistics with some limitations." },
+      { "level": 2, "name": "Druid Circle", "description": "You choose a druid circle, such as the Circle of the Land or the Circle of the Moon, which grants additional features." }
+    ],
+    "subclassLevel": 2,
+    "subclassName": "Druid Circle",
+    "subclasses": [
+      {
+        "name": "Circle of the Land",
+        "description": "Druids of the Circle of the Land are mystics and sages who safeguard ancient knowledge and rites through a deep connection to a specific type of land.",
+        "features": [
+          { "level": 2, "name": "Bonus Cantrip & Natural Recovery", "description": "You learn an additional druid cantrip, and you can recover some expended spell slots during a short rest once per day." },
+          { "level": 3, "name": "Circle Spells", "description": "You gain extra spells always prepared, based on the terrain you chose (arctic, coast, desert, forest, grassland, mountain, or swamp)." },
+          { "level": 6, "name": "Land's Stride", "description": "Moving through nonmagical difficult terrain costs no extra movement, and you have advantage on saves against plants that impede movement." },
+          { "level": 10, "name": "Nature's Ward", "description": "You can't be charmed or frightened by elementals or fey, and you're immune to poison and disease." },
+          { "level": 14, "name": "Nature's Sanctuary", "description": "Beasts and plant creatures must make a Wisdom saving throw to attack you." }
+        ]
+      },
+      {
+        "name": "Circle of the Moon",
+        "description": "Druids of the Circle of the Moon are fierce guardians of the wilds, taking on animal forms to fight monstrous threats head-on.",
+        "features": [
+          { "level": 2, "name": "Combat Wild Shape & Circle Forms", "description": "You can Wild Shape as a bonus action and spend spell slots to heal while transformed. You can also turn into beasts with a higher challenge rating (CR) than other druids: up to CR 1 starting at level 2, rising to CR 2 at level 6, CR 3 at level 8, CR 4 at level 11, and CR 6 at level 16." },
+          { "level": 6, "name": "Primal Strike", "description": "Your attacks in beast form count as magical for the purpose of overcoming resistance and immunity." },
+          { "level": 10, "name": "Elemental Wild Shape", "description": "You can expend two Wild Shape uses to transform into an air, earth, fire, or water elemental." },
+          { "level": 14, "name": "Thousand Forms", "description": "You can cast the Alter Self spell at will." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fighter",
+    "name": "Fighter",
+    "emoji": "⚔️",
+    "description": "A master of martial combat, skilled with a variety of weapons and armor. Fighters excel at dealing and withstanding physical damage, making them reliable front-liners in almost any party composition.",
+    "hitDie": "d10",
+    "primaryAbility": "Strength or Dexterity",
+    "savingThrows": ["Strength", "Constitution"],
+    "armorProficiencies": "All armor, shields",
+    "weaponProficiencies": "Simple weapons, martial weapons",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Perception, Survival",
+    "startingEquipment": [
+      "Chain mail or leather armor with a longbow and 20 arrows",
+      "A martial weapon and a shield, or two martial weapons",
+      "A light crossbow and 20 bolts or two handaxes",
+      "A dungeoneer's pack or an explorer's pack"
+    ],
+    "spellcasting": null,
+    "features": [
+      { "level": 1, "name": "Fighting Style", "description": "You adopt a particular style of fighting as your specialty:", "options": ["Archery", "Defense", "Dueling", "Great Weapon Fighting", "Protection", "Two-Weapon Fighting"] },
+      { "level": 1, "name": "Second Wind", "description": "On your turn, you can use a bonus action to regain a small amount of hit points. Once used, you must finish a short or long rest to use it again." },
+      { "level": 2, "name": "Action Surge", "description": "You can push yourself beyond your normal limits, taking one additional action on your turn. Once used, you must finish a short or long rest to use it again." },
+      { "level": 3, "name": "Martial Archetype", "description": "You choose an archetype that you strive to emulate, such as the Champion, Battle Master, or Eldritch Knight, granting features at levels 3, 7, 10, 15, and 18." },
+      { "level": 5, "name": "Extra Attack", "description": "You can attack twice, instead of once, whenever you take the Attack action on your turn." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Martial Archetype",
+    "subclasses": [
+      {
+        "name": "Champion",
+        "description": "Champions focus on the development of raw physical power honed to deadly perfection, favoring simplicity and directness over versatility.",
+        "features": [
+          { "level": 3, "name": "Improved Critical", "description": "Your weapon attacks score a critical hit on a wider range of die rolls." },
+          { "level": 7, "name": "Remarkable Athlete", "description": "You add a bonus to certain Strength, Dexterity, and Constitution checks you aren't proficient in, and your running jump distance increases." },
+          { "level": 10, "name": "Additional Fighting Style", "description": "You learn a second fighting style option." },
+          { "level": 15, "name": "Superior Critical", "description": "Your critical hit range widens even further." },
+          { "level": 18, "name": "Survivor", "description": "You regain a small amount of hit points automatically each turn if you're badly wounded but still alive." }
+        ]
+      },
+      {
+        "name": "Battle Master",
+        "description": "Battle Masters employ martial techniques passed down through generations, using superiority dice to fuel special combat maneuvers.",
+        "features": [
+          { "level": 3, "name": "Combat Superiority & Student of War", "description": "You gain 4 superiority dice and learn 3 maneuvers of your choice from the following 16:", "options": ["Commander's Strike", "Disarming Attack", "Distracting Strike", "Evasive Footwork", "Feinting Attack", "Goading Attack", "Lunging Attack", "Maneuvering Attack", "Menacing Attack", "Parry", "Precision Attack", "Pushing Attack", "Rally", "Riposte", "Sweeping Blow", "Trip Attack"], "outro": "You also gain an extra tool proficiency." },
+          { "level": 7, "name": "Know Your Enemy", "description": "By studying a creature for at least 1 minute of observation (not in the middle of combat), you learn how it stacks up against you — for example whether it's physically weaker or stronger, more or less resilient, and roughly how dangerous it is compared to you." },
+          { "level": 10, "name": "Improved Combat Superiority", "description": "Your superiority dice upgrade from d8s to d10s." },
+          { "level": 15, "name": "Relentless", "description": "You regain one superiority die if you have none left at the start of your turn in combat." },
+          { "level": 18, "name": "Improved Combat Superiority", "description": "Your superiority dice upgrade again, from d10s to d12s." }
+        ]
+      },
+      {
+        "name": "Eldritch Knight",
+        "description": "Eldritch Knights combine martial mastery with a careful study of magic, learning a limited number of wizard spells.",
+        "features": [
+          { "level": 3, "name": "Spellcasting & Weapon Bond", "description": "You gain limited wizard spellcasting focused on abjuration and evocation, and you can magically bind a weapon to summon it to your hand." },
+          { "level": 7, "name": "War Magic", "description": "You can make a weapon attack as a bonus action after casting a cantrip." },
+          { "level": 10, "name": "Eldritch Strike", "description": "A hit with your weapon gives the target disadvantage on its next saving throw against a spell you cast." },
+          { "level": 15, "name": "Arcane Charge", "description": "You can teleport a short distance as part of your Action Surge." },
+          { "level": 18, "name": "Improved War Magic", "description": "You can make a weapon attack as a bonus action after casting any spell, not just a cantrip." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "monk",
+    "name": "Monk",
+    "emoji": "🥋",
+    "description": "A master of martial arts, harnessing the power of the body in pursuit of physical and spiritual perfection. Monks fight unarmed or with simple weapons, using ki energy to fuel supernatural feats of speed and resilience.",
+    "hitDie": "d8",
+    "primaryAbility": "Dexterity and Wisdom",
+    "savingThrows": ["Strength", "Dexterity"],
+    "armorProficiencies": "None",
+    "weaponProficiencies": "Simple weapons, shortswords",
+    "toolProficiencies": "One type of artisan's tools or one musical instrument",
+    "skillChoices": "Choose 2 from: Acrobatics, Athletics, History, Insight, Religion, Stealth",
+    "startingEquipment": [
+      "A shortsword or any simple weapon",
+      "A dungeoneer's pack or an explorer's pack",
+      "10 darts"
+    ],
+    "spellcasting": null,
+    "features": [
+      { "level": 1, "name": "Unarmored Defense", "description": "While not wearing armor or wielding a shield, your AC equals 10 + your Dexterity modifier + your Wisdom modifier." },
+      { "level": 1, "name": "Martial Arts", "description": "You can use Dexterity instead of Strength for unarmed strikes and monk weapons, your unarmed strike damage die increases as you level, and you can make an extra unarmed strike as a bonus action." },
+      { "level": 2, "name": "Ki", "description": "You gain ki points that fuel special features such as Flurry of Blows, Patient Defense, and Step of the Wind." },
+      { "level": 2, "name": "Unarmored Movement", "description": "Your speed increases by 10 feet while you are not wearing armor or wielding a shield. This bonus grows by another 5 feet at levels 6, 10, 14, and 18 (up to +30 feet total at level 18)." },
+      { "level": 3, "name": "Monastic Tradition", "description": "You commit to a monastic tradition, such as the Way of the Open Hand, Way of Shadow, or Way of the Four Elements, gaining features at levels 3, 6, 11, and 17." },
+      { "level": 3, "name": "Deflect Missiles", "description": "You can use your reaction to deflect or catch a ranged weapon attack that hits you, reducing the damage and potentially throwing it back at an attacker." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Monastic Tradition",
+    "subclasses": [
+      {
+        "name": "Way of the Open Hand",
+        "description": "Monks of the Way of the Open Hand are masters of unarmed combat, learning techniques to push, trip, and stun their enemies.",
+        "features": [
+          { "level": 3, "name": "Open Hand Technique", "description": "When you hit with Flurry of Blows, you can knock a target prone, push it away, or prevent it from taking reactions." },
+          { "level": 6, "name": "Wholeness of Body", "description": "You can use a bonus action to heal yourself a modest amount of hit points once per rest." },
+          { "level": 11, "name": "Tranquility", "description": "You gain an effect similar to the sanctuary spell between rests." },
+          { "level": 17, "name": "Quivering Palm", "description": "You can set up lethal vibrations in a creature's body that you can trigger later to deal severe damage." }
+        ]
+      },
+      {
+        "name": "Way of Shadow",
+        "description": "Monks of the Way of Shadow follow a tradition that values stealth and subterfuge to accomplish their goals.",
+        "features": [
+          { "level": 3, "name": "Shadow Arts", "description": "You can spend ki points to cast Minor Illusion, Darkness, Darkvision, or Pass without Trace." },
+          { "level": 6, "name": "Shadow Step", "description": "You can teleport between areas of dim light or darkness as a bonus action, gaining an attack bonus afterward." },
+          { "level": 11, "name": "Cloak of Shadows", "description": "You can become invisible whenever you're in an area of dim light or darkness." },
+          { "level": 17, "name": "Opportunist", "description": "You can make an attack of opportunity whenever a creature within 5 feet is hit by an attack from someone other than you." }
+        ]
+      },
+      {
+        "name": "Way of the Four Elements",
+        "description": "Monks of the Way of the Four Elements learn spell-like disciplines called elemental disciplines, channeling ki to mimic elemental magic.",
+        "features": [
+          { "level": 3, "name": "Disciple of the Elements", "description": "You learn elemental spell-like disciplines fueled by ki points, chosen from:", "options": ["Fangs of the Fire Snake", "Water Whip", "Fist of Unbroken Air", "Rush of the Gale Spirits", "Shape the Flowing River", "Sweeping Cinder Strike", "Gong of the Summit", "Mist Stance", "Ride the Wind", "River of Hungry Flame", "Wave of Rolling Earth"], "outro": "The last five are more powerful and unlock as you level, each costing more ki points." },
+          { "level": 6, "name": "Additional Disciplines", "description": "You learn additional elemental disciplines beyond the ones you started with, including some that cost more ki points but produce stronger effects (like larger area blasts)." },
+          { "level": 11, "name": "Advanced Disciplines", "description": "You gain access to the most ki-point-expensive, powerful elemental disciplines of this tradition, such as ones that grant temporary flight or a burst of elemental damage around you." },
+          { "level": 17, "name": "Master of the Elements", "description": "You gain access to the most powerful elemental disciplines of this tradition." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "paladin",
+    "name": "Paladin",
+    "emoji": "🛡️",
+    "description": "A holy warrior bound to a sacred oath. Paladins combine martial prowess with divine magic, smiting foes with radiant power and protecting allies through auras and healing touch.",
+    "hitDie": "d10",
+    "primaryAbility": "Strength and Charisma",
+    "savingThrows": ["Wisdom", "Charisma"],
+    "armorProficiencies": "All armor, shields",
+    "weaponProficiencies": "Simple weapons, martial weapons",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: Athletics, Insight, Intimidation, Medicine, Persuasion, Religion",
+    "startingEquipment": [
+      "A martial weapon and a shield, or two martial weapons",
+      "Five javelins or any simple melee weapon",
+      "A priest's pack or an explorer's pack",
+      "Chain mail and a holy symbol"
+    ],
+    "spellcasting": { "ability": "Charisma", "note": "Paladins prepare a limited number of spells from the paladin spell list, gaining access starting at 2nd level." },
+    "features": [
+      { "level": 1, "name": "Divine Sense", "description": "You can open your awareness to detect strong evil and good, sensing the presence of celestials, fiends, and undead within 60 feet a limited number of times per rest." },
+      { "level": 1, "name": "Lay on Hands", "description": "You have a pool of healing power that replenishes when you take a long rest; you can restore hit points or cure a disease or poison by touch." },
+      { "level": 2, "name": "Fighting Style", "description": "You adopt a fighting style specialty:", "options": ["Defense", "Dueling", "Great Weapon Fighting", "Protection"] },
+      { "level": 2, "name": "Spellcasting", "description": "You gain the ability to cast paladin spells, drawing on divine power sworn through your oath." },
+      { "level": 2, "name": "Divine Smite", "description": "When you hit a creature with a melee weapon attack, you can expend a spell slot to deal extra radiant damage, more effective against fiends and undead." },
+      { "level": 3, "name": "Sacred Oath", "description": "You swear the tenets of a sacred oath, such as the Oath of Devotion, Oath of the Ancients, or Oath of Vengeance, gaining Channel Divinity options and oath spells." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Sacred Oath",
+    "subclasses": [
+      {
+        "name": "Oath of Devotion",
+        "description": "The Oath of Devotion binds a paladin to the loftiest ideals of justice, virtue, and order, upholding these virtues in all things.",
+        "features": [
+          { "level": 3, "name": "Channel Divinity: Sacred Weapon & Turn the Unholy", "description": "You can imbue your weapon with radiant power tied to Charisma, or frighten fiends and undead." },
+          { "level": 7, "name": "Aura of Devotion", "description": "You and nearby allies can't be charmed while you're conscious." },
+          { "level": 15, "name": "Purity of Spirit", "description": "You are constantly under the effect of the protection from evil and good spell." },
+          { "level": 20, "name": "Holy Nimbus", "description": "You emit divine light that damages fiends and undead and grants advantage on saves against their spells." }
+        ]
+      },
+      {
+        "name": "Oath of the Ancients",
+        "description": "The Oath of the Ancients is as old as the race of elves and the rituals of the druids, dedicated to preserving light and life in a dark world.",
+        "features": [
+          { "level": 3, "name": "Channel Divinity: Nature's Wrath & Turn the Faithless", "description": "You can restrain a creature with spectral vines, or frighten fey and fiends." },
+          { "level": 7, "name": "Aura of Warding", "description": "You and nearby allies gain resistance to damage from spells." },
+          { "level": 15, "name": "Undying Sentinel", "description": "When you're reduced to 0 hit points, you can instead drop to 1, once per long rest." },
+          { "level": 20, "name": "Elder Champion", "description": "You transform into a powerful avatar of nature, regenerating hit points and casting spells more easily." }
+        ]
+      },
+      {
+        "name": "Oath of Vengeance",
+        "description": "The Oath of Vengeance is a solemn commitment to punish those who have committed grievous sins, even at great personal cost.",
+        "features": [
+          { "level": 3, "name": "Channel Divinity: Abjure Enemy & Vow of Enmity", "description": "You can frighten and slow a foe, or gain advantage on attack rolls against a chosen target." },
+          { "level": 7, "name": "Relentless Avenger", "description": "You can move a bit further immediately after making an opportunity attack." },
+          { "level": 15, "name": "Soul of Vengeance", "description": "You can use your reaction to attack a creature that just attacked your vow's target." },
+          { "level": 20, "name": "Avenging Angel", "description": "You sprout spectral wings, gain a flying speed, and frighten nearby foes." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ranger",
+    "name": "Ranger",
+    "emoji": "🏕️",
+    "description": "A warrior who uses martial prowess and nature magic to combat threats on the edges of civilization. Rangers excel at tracking, survival, and fighting favored enemies in favored terrain.",
+    "hitDie": "d10",
+    "primaryAbility": "Dexterity and Wisdom",
+    "savingThrows": ["Strength", "Dexterity"],
+    "armorProficiencies": "Light armor, medium armor, shields",
+    "weaponProficiencies": "Simple weapons, martial weapons",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 3 from: Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth, Survival",
+    "startingEquipment": [
+      "Scale mail or leather armor",
+      "Two shortswords or two simple melee weapons",
+      "A dungeoneer's pack or an explorer's pack",
+      "A longbow and a quiver of 20 arrows"
+    ],
+    "spellcasting": { "ability": "Wisdom", "note": "Rangers know a limited number of spells from the ranger spell list, gaining access starting at 2nd level." },
+    "features": [
+      { "level": 1, "name": "Favored Enemy", "description": "You have significant experience studying, tracking, hunting, and even talking to a certain type of enemy, gaining advantage on Wisdom (Survival) checks to track them and Intelligence checks to recall information about them." },
+      { "level": 1, "name": "Natural Explorer", "description": "You are particularly familiar with one type of natural environment, gaining several benefits when traveling and foraging in that terrain." },
+      { "level": 2, "name": "Fighting Style", "description": "You adopt a fighting style specialty:", "options": ["Archery", "Defense", "Dueling", "Two-Weapon Fighting"] },
+      { "level": 2, "name": "Spellcasting", "description": "You gain the ability to cast ranger spells, using your attunement to nature to cast a small number of spells." },
+      { "level": 3, "name": "Ranger Archetype", "description": "You choose an archetype that you emulate, such as the Hunter or the Beast Master, gaining features at levels 3, 7, 11, and 15." },
+      { "level": 3, "name": "Primeval Awareness", "description": "You can expend a spell slot to sense whether certain types of dangerous creatures are present within 1 mile." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Ranger Archetype",
+    "subclasses": [
+      {
+        "name": "Hunter",
+        "description": "Hunters are focused on honing their combat skills to defeat threats to the borderlands, choosing tactical options suited to their prey.",
+        "features": [
+          { "level": 3, "name": "Hunter's Prey", "description": "You choose one option: Colossus Slayer (extra damage against wounded foes), Giant Killer (reactive attack against large creatures), or Horde Breaker (attack a second nearby foe)." },
+          { "level": 7, "name": "Defensive Tactics", "description": "You choose one option: Escape the Horde, Multiattack Defense, or Steel Will, each improving your survivability against groups of enemies." },
+          { "level": 11, "name": "Multiattack", "description": "You choose Volley (attack many nearby enemies with a ranged weapon) or Whirlwind Attack (attack many nearby enemies in melee)." },
+          { "level": 15, "name": "Superior Hunter's Defense", "description": "You choose Evasion, Stand Against the Tide, or Uncanny Dodge, granting further defensive options." }
+        ]
+      },
+      {
+        "name": "Beast Master",
+        "description": "Beast Masters form a powerful bond with a companion beast that fights at their side, sharing supernatural rapport in the wild.",
+        "features": [
+          { "level": 3, "name": "Ranger's Companion", "description": "You gain a loyal beast companion that fights alongside you and shares your proficiency bonus." },
+          { "level": 7, "name": "Exceptional Training", "description": "Your companion can Dash, Disengage, or Help as a bonus action, and its attacks count as magical." },
+          { "level": 11, "name": "Bestial Fury", "description": "Your companion can make two attacks when you command it to attack." },
+          { "level": 15, "name": "Share Spells", "description": "Your companion benefits from your self-targeting spells if it's within 30 feet of you." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rogue",
+    "name": "Rogue",
+    "emoji": "🗡️",
+    "description": "A scoundrel who uses stealth and trickery to overcome obstacles and enemies. Rogues excel at skill checks, striking hard from the shadows, and disabling traps and locks.",
+    "hitDie": "d8",
+    "primaryAbility": "Dexterity",
+    "savingThrows": ["Dexterity", "Intelligence"],
+    "armorProficiencies": "Light armor",
+    "weaponProficiencies": "Simple weapons, hand crossbows, longswords, rapiers, shortswords",
+    "toolProficiencies": "Thieves' tools",
+    "skillChoices": "Choose 4 from: Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Performance, Persuasion, Sleight of Hand, Stealth",
+    "startingEquipment": [
+      "A rapier or a shortsword",
+      "A shortbow and quiver of 20 arrows, or a shortsword",
+      "A burglar's pack, dungeoneer's pack, or explorer's pack",
+      "Leather armor, two daggers, and thieves' tools"
+    ],
+    "spellcasting": null,
+    "features": [
+      { "level": 1, "name": "Expertise", "description": "Choose two of your skill proficiencies (or one skill and thieves' tools); your proficiency bonus is doubled for checks using them." },
+      { "level": 1, "name": "Sneak Attack", "description": "Once per turn, you can deal extra damage to a creature you hit with an attack if you have advantage or an ally is within 5 feet of the target and you don't have disadvantage." },
+      { "level": 1, "name": "Thieves' Cant", "description": "You know Thieves' Cant, a secret mix of dialect, jargon, and code that allows you to hide messages in seemingly normal conversation." },
+      { "level": 2, "name": "Cunning Action", "description": "You can take a bonus action on each of your turns to Dash, Disengage, or Hide." },
+      { "level": 3, "name": "Roguish Archetype", "description": "You choose an archetype that you emulate, such as the Thief, Assassin, or Arcane Trickster, gaining features at levels 3, 9, 13, and 17." },
+      { "level": 5, "name": "Uncanny Dodge", "description": "When an attacker you can see hits you with an attack, you can use your reaction to halve the attack's damage against you." }
+    ],
+    "subclassLevel": 3,
+    "subclassName": "Roguish Archetype",
+    "subclasses": [
+      {
+        "name": "Thief",
+        "description": "Thieves hone the skills of breaking and entering, robbery, and burglary into an art, moving faster and using their hands more deftly than most.",
+        "features": [
+          { "level": 3, "name": "Fast Hands & Second-Story Work", "description": "You can use Cunning Action to use thieves' tools, disarm a trap, pick a lock, or use an object as a bonus action, and you gain a better climbing speed and running jump distance." },
+          { "level": 9, "name": "Supreme Sneak", "description": "You gain advantage on Stealth checks if you move no more than half your speed on the same turn." },
+          { "level": 13, "name": "Use Magic Device", "description": "You ignore class, race, and level requirements when using magic items." },
+          { "level": 17, "name": "Thief's Reflexes", "description": "You can take two turns during the first round of any combat." }
+        ]
+      },
+      {
+        "name": "Assassin",
+        "description": "Assassins focus their training on the grim art of death, striking from the shadows to end fights before they begin.",
+        "features": [
+          { "level": 3, "name": "Bonus Proficiencies & Assassinate", "description": "You gain proficiency with the disguise kit and poisoner's kit, and you have advantage on attacks against creatures that haven't acted yet, scoring an automatic critical hit against a surprised target." },
+          { "level": 9, "name": "Infiltration Expertise", "description": "You can create a false identity over the course of a week." },
+          { "level": 13, "name": "Impostor", "description": "You can convincingly mimic another person's speech, writing, and behavior after studying them." },
+          { "level": 17, "name": "Death Strike", "description": "A surprised target you hit must make a Constitution save or take double damage from the attack." }
+        ]
+      },
+      {
+        "name": "Arcane Trickster",
+        "description": "Arcane Tricksters enhance their fine-honed skills of stealth and agility with magic, learning spells useful for infiltration, dominance, and manipulation.",
+        "features": [
+          { "level": 3, "name": "Spellcasting & Mage Hand Legerdemain", "description": "You gain limited wizard spellcasting focused on illusion and enchantment, and you can use an invisible Mage Hand to steal, plant, or manipulate objects at a distance." },
+          { "level": 9, "name": "Magical Ambush", "description": "Creatures have disadvantage on saves against your spells if you're hidden from them when you cast." },
+          { "level": 13, "name": "Versatile Trickster", "description": "You can use your Mage Hand to distract a target and gain advantage on an attack against it." },
+          { "level": 17, "name": "Spell Thief", "description": "You can temporarily steal a spell an enemy casts at you, then cast it yourself later." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sorcerer",
+    "name": "Sorcerer",
+    "emoji": "🔥",
+    "description": "A spellcaster who draws on inherent magic from an exotic bloodline or an unusual event in their past. Sorcerers cast a limited number of spells with great flexibility thanks to Metamagic.",
+    "hitDie": "d6",
+    "primaryAbility": "Charisma",
+    "savingThrows": ["Constitution", "Charisma"],
+    "armorProficiencies": "None",
+    "weaponProficiencies": "Daggers, darts, slings, quarterstaffs, light crossbows",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: Arcana, Deception, Insight, Intimidation, Persuasion, Religion",
+    "startingEquipment": [
+      "A light crossbow and 20 bolts, or any simple weapon",
+      "A component pouch or an arcane focus",
+      "A dungeoneer's pack or an explorer's pack",
+      "Two daggers"
+    ],
+    "spellcasting": { "ability": "Charisma", "note": "Sorcerers know a fixed, small number of spells from the sorcerer spell list, cast innately without preparation." },
+    "features": [
+      { "level": 1, "name": "Spellcasting", "description": "An event in your past, or in the life of a parent or ancestor, left an indelible mark on you, infusing you with arcane magic that you cast without preparation." },
+      { "level": 1, "name": "Sorcerous Origin", "description": "You choose a source of your innate magical power, such as the Draconic Bloodline or Wild Magic, granting features at 1st, 6th, 14th, and 18th level." },
+      { "level": 2, "name": "Font of Magic", "description": "You gain sorcery points, a resource you can use to create additional spell slots or fuel Metamagic options." },
+      { "level": 3, "name": "Metamagic", "description": "You gain the ability to twist your spells to suit your needs, choosing two Metamagic options from the following 8:", "options": ["Careful Spell", "Distant Spell", "Empowered Spell", "Extended Spell", "Heightened Spell", "Quickened Spell", "Subtle Spell", "Twinned Spell"] }
+    ],
+    "subclassLevel": 1,
+    "subclassName": "Sorcerous Origin",
+    "subclasses": [
+      {
+        "name": "Draconic Bloodline",
+        "description": "Your innate magic comes from draconic magic that was mingled with your blood or that of your ancestors.",
+        "features": [
+          { "level": 1, "name": "Dragon Ancestor & Draconic Resilience", "description": "You choose a type of dragon in your lineage, can speak Draconic, and gain extra hit points along with a natural armor bonus when unarmored." },
+          { "level": 6, "name": "Elemental Affinity", "description": "You add your Charisma modifier to the damage of spells matching your dragon's damage type, and can gain resistance to that damage by spending a sorcery point." },
+          { "level": 14, "name": "Dragon Wings", "description": "You can sprout spectral wings and gain a flying speed." },
+          { "level": 18, "name": "Draconic Presence", "description": "You can channel a draconic aura of awe or fear that affects nearby creatures." }
+        ]
+      },
+      {
+        "name": "Wild Magic",
+        "description": "Your magic wells up from the chaotic energy that suffuses the multiverse, making your spellcasting unpredictable.",
+        "features": [
+          { "level": 1, "name": "Wild Magic Surge & Tides of Chaos", "description": "Casting a sorcerer spell occasionally triggers a random magical effect, and you can gain advantage on a roll at the cost of tempting fate for another surge later." },
+          { "level": 6, "name": "Bend Luck", "description": "You can spend sorcery points to alter another creature's ability check, attack roll, or saving throw." },
+          { "level": 14, "name": "Controlled Chaos", "description": "You can roll twice for a Wild Magic Surge effect and choose which one occurs." },
+          { "level": 18, "name": "Spell Bombardment", "description": "When you roll damage for a spell, you can roll one of the damage dice an extra time and add it to the total." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "warlock",
+    "name": "Warlock",
+    "emoji": "👁️",
+    "description": "A wielder of magic derived from a bargain with an extraplanar entity. Warlocks trade service or a promise for magical power, gaining unique invocations and a small number of very potent spell slots.",
+    "hitDie": "d8",
+    "primaryAbility": "Charisma",
+    "savingThrows": ["Wisdom", "Charisma"],
+    "armorProficiencies": "Light armor",
+    "weaponProficiencies": "Simple weapons",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: Arcana, Deception, History, Intimidation, Investigation, Nature, Religion",
+    "startingEquipment": [
+      "A light crossbow and 20 bolts, or any simple weapon",
+      "A component pouch or an arcane focus",
+      "A scholar's pack or a dungeoneer's pack",
+      "Leather armor, any simple weapon, and two daggers"
+    ],
+    "spellcasting": { "ability": "Charisma", "note": "Warlocks have Pact Magic: very few spell slots, but they are always cast at your highest level and recharge on a short rest instead of a long rest." },
+    "features": [
+      { "level": 1, "name": "Otherworldly Patron", "description": "You have made a pact with an otherworldly being, such as the Archfey, the Fiend, or the Great Old One, granting you certain magical benefits." },
+      { "level": 1, "name": "Pact Magic", "description": "You cast spells through the power granted by your patron, using a small number of spell slots that all recharge on a short rest." },
+      { "level": 2, "name": "Eldritch Invocations", "description": "You gain fragments of forbidden knowledge that imbue you with an abiding magical ability. Options available from level 2 with no other prerequisite:", "options": ["Agonizing Blast", "Armor of Shadows", "Beast Speech", "Beguiling Influence", "Devil's Sight", "Eldritch Sight", "Eyes of the Rune Keeper", "Fiendish Vigor", "Mask of Many Faces", "Misty Visions"], "outro": "More invocations (some requiring a higher level or a specific Pact Boon) unlock as you level up." },
+      { "level": 3, "name": "Pact Boon", "description": "Your patron bestows a gift upon you for your loyal service, such as the Pact of the Chain, Pact of the Blade, or Pact of the Tome." }
+    ],
+    "subclassLevel": 1,
+    "subclassName": "Otherworldly Patron",
+    "subclasses": [
+      {
+        "name": "The Archfey",
+        "description": "Your patron is a lord or lady of the fey, a strange and alien creature capable of wonder and terror in equal measure.",
+        "features": [
+          { "level": 1, "name": "Fey Presence", "description": "Once per rest, you can cause creatures near you to become charmed or frightened for a moment." },
+          { "level": 6, "name": "Misty Escape", "description": "When you take damage, you can turn invisible and teleport a short distance away." },
+          { "level": 10, "name": "Beguiling Defenses", "description": "You're immune to being charmed, and you can reflect an attempt to charm you back onto the caster." },
+          { "level": 14, "name": "Dark Delirium", "description": "You can trap a creature in an illusory, dreamlike state." }
+        ]
+      },
+      {
+        "name": "The Fiend",
+        "description": "You have made a pact with a fiend from the lower planes, a being whose aims are evil, even if you strive against those aims yourself.",
+        "features": [
+          { "level": 1, "name": "Dark One's Blessing", "description": "When you reduce a hostile creature to 0 hit points, you gain temporary hit points." },
+          { "level": 6, "name": "Dark One's Own Luck", "description": "Once per rest, you can add a bonus to an ability check or saving throw." },
+          { "level": 10, "name": "Fiendish Resilience", "description": "You can choose a damage type to resist until you next rest." },
+          { "level": 14, "name": "Hurl Through Hell", "description": "When you hit a creature with an attack, you can banish it briefly to a hellish plane for extra damage." }
+        ]
+      },
+      {
+        "name": "The Great Old One",
+        "description": "Your patron is a mysterious entity whose nature is utterly alien to the fabric of reality, dwelling in the vast openness of the cosmos or in the Far Realm.",
+        "features": [
+          { "level": 1, "name": "Awakened Mind", "description": "You can communicate telepathically with any creature you can see within 30 feet." },
+          { "level": 6, "name": "Entropic Ward", "description": "You can impose disadvantage on an attack against you, and if it misses, your next attack gains advantage." },
+          { "level": 10, "name": "Thought Shield", "description": "You gain resistance to psychic damage, and damage dealt to you is reflected onto anyone trying to read your thoughts." },
+          { "level": 14, "name": "Create Thrall", "description": "You can touch an incapacitated humanoid to charm it permanently." }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wizard",
+    "name": "Wizard",
+    "emoji": "📖",
+    "description": "A scholarly magic-user capable of manipulating the structures of reality through intense study. Wizards have the largest spell list of any class and prepare spells daily from their spellbook.",
+    "hitDie": "d6",
+    "primaryAbility": "Intelligence",
+    "savingThrows": ["Intelligence", "Wisdom"],
+    "armorProficiencies": "None",
+    "weaponProficiencies": "Daggers, darts, slings, quarterstaffs, light crossbows",
+    "toolProficiencies": "None",
+    "skillChoices": "Choose 2 from: Arcana, History, Insight, Investigation, Medicine, Religion",
+    "startingEquipment": [
+      "A quarterstaff or a dagger",
+      "A component pouch or an arcane focus",
+      "A scholar's pack or an explorer's pack",
+      "A spellbook"
+    ],
+    "spellcasting": { "ability": "Intelligence", "note": "Wizards prepare spells each day from their personal spellbook, which grows as they find or research new spells." },
+    "features": [
+      { "level": 1, "name": "Spellcasting", "description": "You study a spellbook containing spells you know, and prepare a number of them each day for casting." },
+      { "level": 1, "name": "Arcane Recovery", "description": "Once per day when you finish a short rest, you can recover expended spell slots, up to a total level equal to half your wizard level (rounded up)." },
+      { "level": 2, "name": "Arcane Tradition", "description": "You choose an arcane tradition, such as the School of Abjuration, School of Evocation, or School of Illusion, shaping your practice of magic and granting features at levels 2, 6, 10, and 14." }
+    ],
+    "subclassLevel": 2,
+    "subclassName": "Arcane Tradition",
+    "subclasses": [
+      {
+        "name": "School of Abjuration",
+        "description": "Abjurers focus on magic that blocks, banishes, or protects, becoming masters of wards and counterspells.",
+        "features": [
+          { "level": 2, "name": "Arcane Ward", "description": "You create a protective magical ward that absorbs damage, refueled whenever you cast an abjuration spell." },
+          { "level": 6, "name": "Projected Ward", "description": "You can use your Arcane Ward to protect another creature instead of yourself." },
+          { "level": 10, "name": "Improved Abjuration", "description": "You add your proficiency bonus to checks made with abjuration spells like Counterspell and Dispel Magic." },
+          { "level": 14, "name": "Spell Resistance", "description": "You gain advantage on saving throws against spells, and resistance to damage from spells." }
+        ]
+      },
+      {
+        "name": "School of Conjuration",
+        "description": "Conjurers favor spells that produce objects and creatures out of thin air, and can transport themselves and others across great distances.",
+        "features": [
+          { "level": 2, "name": "Minor Conjuration", "description": "You can conjure a small nonmagical object into your hand out of thin air." },
+          { "level": 6, "name": "Benign Transposition", "description": "You can teleport a short distance, or swap places with a willing creature." },
+          { "level": 10, "name": "Focused Conjuration", "description": "Your concentration on a conjuration spell can't be broken by taking damage." },
+          { "level": 14, "name": "Durable Summons", "description": "Creatures you conjure with a spell gain temporary hit points." }
+        ]
+      },
+      {
+        "name": "School of Divination",
+        "description": "Diviners seek to part the veils of time, space, and consciousness to see beyond, foretelling the future or exposing the secrets of the past.",
+        "features": [
+          { "level": 2, "name": "Portent", "description": "You roll two d20s after a long rest, and can replace any attack roll, saving throw, or ability check with one of them." },
+          { "level": 6, "name": "Expert Divination", "description": "When you cast a divination spell of 2nd level or higher, you regain a lower-level spell slot." },
+          { "level": 10, "name": "The Third Eye", "description": "Each time you use this feature, choose one at-will magical sense until you use it again:", "options": ["Darkvision", "Ethereal Sight", "Read any language", "See Invisibility"] },
+          { "level": 14, "name": "Greater Portent", "description": "You roll three d20s for your Portent feature instead of two." }
+        ]
+      },
+      {
+        "name": "School of Enchantment",
+        "description": "Enchanters entice and beguile others, learning to charm, subdue, and dominate minds through magic.",
+        "features": [
+          { "level": 2, "name": "Hypnotic Gaze", "description": "You can lightly charm and incapacitate a creature with your gaze." },
+          { "level": 6, "name": "Instinctive Charm", "description": "You can redirect an attack aimed at you onto another nearby creature." },
+          { "level": 10, "name": "Split Enchantment", "description": "When you cast an enchantment spell targeting one creature, you can target a second creature as well." },
+          { "level": 14, "name": "Alter Memories", "description": "A creature you charmed forgets time spent under your influence, and you can plant a false memory." }
+        ]
+      },
+      {
+        "name": "School of Evocation",
+        "description": "Evokers focus on magic that creates powerful elemental effects such as booming thunder, searing flame, and blinding radiance.",
+        "features": [
+          { "level": 2, "name": "Sculpt Spells", "description": "You can protect chosen allies from the area of your own evocation spells." },
+          { "level": 6, "name": "Potent Cantrip", "description": "Creatures that succeed on a save against your cantrips still take half damage." },
+          { "level": 10, "name": "Empowered Evocation", "description": "You add your Intelligence modifier to one damage roll of an evocation spell you cast." },
+          { "level": 14, "name": "Overchannel", "description": "You can deal maximum damage with a lower-level evocation spell, at the cost of personal strain." }
+        ]
+      },
+      {
+        "name": "School of Illusion",
+        "description": "Illusionists specialize in tricks that dazzle the mind and deceive the senses, weaving fabrications so convincing they can seem real.",
+        "features": [
+          { "level": 2, "name": "Improved Minor Illusion", "description": "Your Minor Illusion cantrip can create both a sound and an image simultaneously." },
+          { "level": 6, "name": "Malleable Illusions", "description": "You can change the nature of an illusion you've already cast, as long as it's still active." },
+          { "level": 10, "name": "Illusory Self", "description": "You can turn invisible and redirect an attack that would hit you onto an illusory duplicate instead." },
+          { "level": 14, "name": "Illusory Reality", "description": "You can make one inanimate object in an illusion you cast briefly real." }
+        ]
+      },
+      {
+        "name": "School of Necromancy",
+        "description": "Necromancers explore the cosmic forces of life, death, and undeath, mastering spells that manipulate the line between them.",
+        "features": [
+          { "level": 2, "name": "Grim Harvest", "description": "Once per turn, when you kill a creature with a spell, you regain hit points equal to twice the spell's level (three times its level if it's a necromancy spell). This doesn't work against constructs or undead." },
+          { "level": 6, "name": "Undead Thralls", "description": "When you cast Animate Dead, you can target two additional corpses or piles of bones without using extra spell slots, and every undead servant you create this way gains bonus hit points and deals extra damage." },
+          { "level": 10, "name": "Inured to Undeath", "description": "You gain resistance to necrotic damage and are immune to maximum hit point reduction." },
+          { "level": 14, "name": "Command Undead", "description": "You can magically take control of an undead creature." }
+        ]
+      },
+      {
+        "name": "School of Transmutation",
+        "description": "Transmuters seek to change the essential nature of things, reshaping matter and energy to their will.",
+        "features": [
+          { "level": 2, "name": "Minor Alchemy", "description": "You can temporarily transform one substance into another, such as stone into wood." },
+          { "level": 6, "name": "Transmuter's Stone", "description": "You create a magic stone that grants darkvision, faster movement, extra proficiency, or resistance to a damage type." },
+          { "level": 10, "name": "Shapechanger", "description": "You can cast Polymorph on yourself without expending a spell slot, once per rest." },
+          { "level": 14, "name": "Master Transmuter", "description": "You can destroy your Transmuter's Stone to fuel one of four powerful rituals:", "options": ["Cure any disease and neutralize any poison affecting a creature", "Magically age or de-age a creature by 3d10 years", "Turn a nonmagical object into a precious metal worth up to 500 gp", "Advance time by 1 hour (resetting everyone's short or long rest availability)"] }
+        ]
+      }
+    ]
+  }
+]

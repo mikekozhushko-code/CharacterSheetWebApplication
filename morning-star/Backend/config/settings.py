@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "characters",
     "table",
     "worldbuilder",
+    "minigame",
 ]
 
 MIDDLEWARE = [

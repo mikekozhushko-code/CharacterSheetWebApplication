@@ -39,7 +39,7 @@ const Header = ({ isAuthPage = false, btnText = "signUp", btnLink = "/registrati
                     <nav className={language === 'uk' ? 'nav-uk' : ''}>
                         <Link className="nav-item" to="/table">{t('table')}</Link>
                         <Link className="nav-item" to="/character">{t('character')}</Link>
-                        <Link className="nav-item" to="/news">{t('news')}</Link>
+                        <Link className="nav-item" to="/guide">{t('guide')}</Link>
                         <Link className="nav-item" to="/about">{t('about')}</Link>
                         
                         <div 

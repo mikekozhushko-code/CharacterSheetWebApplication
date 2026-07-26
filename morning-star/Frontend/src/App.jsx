@@ -12,6 +12,7 @@ const RegistrationPage= lazy(() => import('./pages/RegistrationPage'));
 const Characters      = lazy(() => import('./pages/Characters.jsx'));
 const Wardrobe_c      = lazy(() => import('./pages/Wardrobe_c'));
 const Character_info  = lazy(() => import('./pages/Character_info'));
+const CharacterGuide  = lazy(() => import('./pages/CharacterGuide.jsx'));
 const News            = lazy(() => import('./pages/News'));
 const Main            = lazy(() => import('./pages/Main'));
 const About           = lazy(() => import('./pages/About'));
@@ -43,6 +44,7 @@ function App() {
               <Route path="/profile"     element={<PrivateRoute><Profile /></PrivateRoute>} />
               <Route path="/character"   element={<PrivateRoute><Characters /></PrivateRoute>} />
               <Route path="/character-info/:id/edit/" element={<PrivateRoute><Character_info /></PrivateRoute>} />
+              <Route path="/guide"       element={<PrivateRoute><CharacterGuide /></PrivateRoute>} />
               <Route path="/wardrobe"    element={<PrivateRoute><Wardrobe_c /></PrivateRoute>} />
               <Route path="/news"        element={<PrivateRoute><News /></PrivateRoute>} />
               <Route path="/about"       element={<PrivateRoute><About /></PrivateRoute>} />

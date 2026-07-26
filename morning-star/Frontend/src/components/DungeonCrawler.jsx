@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { authApi } from "../Api.jsx";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const W = 21, H = 15;
@@ -148,12 +149,35 @@ export default function DungeonCrawler({ onClose }) {
   const [log, setLog]           = useState([]);
   const [enemy, setEnemy]       = useState(null);
   const [combatLog, setCombatLog] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
   const inputRef = useRef(null);
+  const resolvingRef = useRef(false);
+  const deathTimeoutRef = useRef(null);
+  const scoreSubmittedRef = useRef(false);
 
   // ── Init ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     startGame();
+    fetchLeaderboard();
   }, []);
+
+  // ── Leaderboard ───────────────────────────────────────────────────────────
+  function fetchLeaderboard() {
+    authApi.get("/minigame/leaderboard/")
+      .then(res => setLeaderboard(res.data))
+      .catch(() => {});
+  }
+
+  // ── Submit score on death ─────────────────────────────────────────────────
+  useEffect(() => {
+    if (phase === "dead" && player && !scoreSubmittedRef.current) {
+      scoreSubmittedRef.current = true;
+      authApi.post("/minigame/score/", {
+        gold: player.gold, floor: player.floor, level: player.level,
+      }).then(fetchLeaderboard).catch(() => {});
+    }
+  }, [phase]);
 
   // ── Focus for keyboard ────────────────────────────────────────────────────
   useEffect(() => {
@@ -169,6 +193,7 @@ export default function DungeonCrawler({ onClose }) {
     setLog(["⚔️ Ти спустився в підземелля. Знайди сходи ›"]);
     setPhase("game");
     setCombatLog([]);
+    scoreSubmittedRef.current = false;
   }
 
   function addLog(msg) {
@@ -177,20 +202,20 @@ export default function DungeonCrawler({ onClose }) {
 
   // ── Level up ──────────────────────────────────────────────────────────────
   function checkLevelUp(p) {
-    if (p.xp >= p.xpNext) {
-      const newP = {
-        ...p,
-        level: p.level + 1,
-        xp: p.xp - p.xpNext,
-        xpNext: Math.floor(p.xpNext * 1.5),
-        maxHp: p.maxHp + 8,
-        hp: Math.min(p.maxHp + 8, p.hp + 8),
-        def: p.def + 1,
+    let newP = p;
+    while (newP.xp >= newP.xpNext) {
+      newP = {
+        ...newP,
+        level: newP.level + 1,
+        xp: newP.xp - newP.xpNext,
+        xpNext: Math.floor(newP.xpNext * 1.5),
+        maxHp: newP.maxHp + 8,
+        hp: Math.min(newP.maxHp + 8, newP.hp + 8),
+        def: newP.def + 1,
       };
       addLog(`✨ Рівень ${newP.level}! +8 HP, +1 захист`);
-      return newP;
     }
-    return p;
+    return newP;
   }
 
   // ── Movement ──────────────────────────────────────────────────────────────
@@ -275,7 +300,7 @@ export default function DungeonCrawler({ onClose }) {
 
   // ── Combat actions ────────────────────────────────────────────────────────
   function combatAttack() {
-    if (phase !== "combat" || !enemy) return;
+    if (phase !== "combat" || !enemy || resolvingRef.current) return;
     let p = { ...player };
     let e = { ...enemy };
     const msgs = [];
@@ -292,13 +317,15 @@ export default function DungeonCrawler({ onClose }) {
       p.xp += xpGain;
       p.gold += goldGain;
       p = checkLevelUp(p);
-      msgs.push(`💀 ${e.name} переможено! +${xpGain} XP, +${goldGain} 💰`);
+      const victoryMsg = `💀 ${e.name} переможено! +${xpGain} XP, +${goldGain} 💰`;
+      msgs.push(victoryMsg);
       // Chance to drop potion
       if (rng(1, 5) === 1) {
         const pot = pick(POTIONS);
         p.potions = [...p.potions, pot].slice(0, 5);
         msgs.push(`${pot.emoji} Дроп: ${pot.name}!`);
       }
+      resolvingRef.current = true;
       setPlayer(p);
       setMap(prev => ({
         ...prev,
@@ -306,9 +333,10 @@ export default function DungeonCrawler({ onClose }) {
       }));
       setCombatLog(msgs);
       setTimeout(() => {
-        addLog(msgs[msgs.length - 2] || msgs[0]);
+        addLog(victoryMsg);
         setPhase("game");
         setEnemy(null);
+        resolvingRef.current = false;
       }, 1200);
       return;
     }
@@ -323,7 +351,7 @@ export default function DungeonCrawler({ onClose }) {
       setPlayer(p);
       setEnemy(e);
       setCombatLog([...msgs, "💀 Ти загинув..."]);
-      setTimeout(() => setPhase("dead"), 1500);
+      deathTimeoutRef.current = setTimeout(() => setPhase("dead"), 1500);
       return;
     }
 
@@ -345,7 +373,7 @@ export default function DungeonCrawler({ onClose }) {
       setCombatLog([`💢 Не вдалося втекти! ${enemy.name} завдав ${eDmg} шкоди`]);
       if (newHp <= 0) {
         setPlayer(p => ({ ...p, hp: 0 }));
-        setTimeout(() => setPhase("dead"), 1000);
+        deathTimeoutRef.current = setTimeout(() => setPhase("dead"), 1000);
       } else {
         setPlayer(p => ({ ...p, hp: newHp }));
       }
@@ -353,7 +381,7 @@ export default function DungeonCrawler({ onClose }) {
   }
 
   function usePotion() {
-    if (!player.potions.length) return;
+    if (phase === "dead" || !player.potions.length) return;
     const pot = player.potions[0];
     const newHp = Math.min(player.maxHp, player.hp + pot.heal);
     const healed = newHp - player.hp;
@@ -361,6 +389,10 @@ export default function DungeonCrawler({ onClose }) {
     addLog(`${pot.emoji} Використав ${pot.name} (+${healed} HP)`);
     if (phase === "combat") {
       setCombatLog(prev => [`${pot.emoji} Випив зілля (+${healed} HP)`, ...prev]);
+    }
+    if (newHp > 0 && deathTimeoutRef.current) {
+      clearTimeout(deathTimeoutRef.current);
+      deathTimeoutRef.current = null;
     }
   }
 
@@ -432,6 +464,19 @@ export default function DungeonCrawler({ onClose }) {
           <p style={{ color: "#888", fontSize: 14, margin: "0 0 8px" }}>
             Поверх {player.floor} · Рівень {player.level} · {player.gold} 💰
           </p>
+          {leaderboard.length > 0 && (
+            <div style={{ margin: "16px auto 0", maxWidth: 260, textAlign: "left" }}>
+              <div style={{ color: "#ffc400", fontSize: 11, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6, textAlign: "center" }}>
+                🏆 Топ 5 гравців
+              </div>
+              {leaderboard.map((row, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#ccc", padding: "3px 8px" }}>
+                  <span>{i + 1}. {row.username}</span>
+                  <span style={{ color: "#ffc400" }}>{row.gold} 💰</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 20 }}>
             <button style={btnPrimary} onClick={startGame}>🔄 Знову</button>
             <button style={btnSecondary} onClick={onClose}>✕ Вийти</button>
@@ -453,7 +498,10 @@ export default function DungeonCrawler({ onClose }) {
           <span style={{ color: "#888", fontSize: 13 }}>
             Поверх {player.floor} · Рівень {player.level}
           </span>
-          <button style={closeBtnStyle} onClick={onClose}>✕</button>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <button style={closeBtnStyle} onClick={() => setShowLeaderboard(v => !v)} title="Топ гравців">🏆</button>
+            <button style={closeBtnStyle} onClick={onClose}>✕</button>
+          </div>
         </div>
 
         <div style={{ display: "flex", gap: 12, padding: "0 12px 12px" }}>
@@ -579,6 +627,29 @@ export default function DungeonCrawler({ onClose }) {
                   🏃 Втекти
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Leaderboard overlay */}
+        {showLeaderboard && phase !== "combat" && (
+          <div style={combatOverlayStyle} onClick={() => setShowLeaderboard(false)}>
+            <div style={{ ...combatBoxStyle, border: "2px solid #ffc400" }} onClick={e => e.stopPropagation()}>
+              <div style={{ fontSize: 15, fontWeight: "bold", color: "#ffc400", textAlign: "center", marginBottom: 10 }}>
+                🏆 Топ 5 гравців
+              </div>
+              {leaderboard.length === 0
+                ? <div style={{ color: "#666", fontSize: 12, textAlign: "center" }}>Ще немає результатів</div>
+                : leaderboard.map((row, i) => (
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#ccc", padding: "4px 2px" }}>
+                    <span>{i + 1}. {row.username}</span>
+                    <span style={{ color: "#ffc400" }}>{row.gold} 💰 · пов.{row.floor}</span>
+                  </div>
+                ))
+              }
+              <button style={{ ...btnSecondary, width: "100%", marginTop: 10 }} onClick={() => setShowLeaderboard(false)}>
+                Закрити
+              </button>
             </div>
           </div>
         )}

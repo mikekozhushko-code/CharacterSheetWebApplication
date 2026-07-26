@@ -25,4 +25,5 @@ urlpatterns = [
     path("api/", include("characters.urls")),
     path('api/', include('table.urls')),
     path("api/", include("worldbuilder.urls")),
+    path("api/", include("minigame.urls")),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
