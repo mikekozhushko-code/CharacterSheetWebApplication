@@ -29,6 +29,14 @@ MEDIA_FILE="$(dirname "$SQL_FILE")/media_$TIMESTAMP.tar.gz"
 # Завжди працюємо від кореня проєкту, незалежно від того, звідки викликали скрипт
 cd "$(dirname "$0")/.."
 
+# Підтягуємо DB_USER/DB_NAME з .env проєкту, а не покладаємось на те, що вони
+# випадково експортовані в поточному шелі.
+if [ -f .env ]; then
+    set -a
+    source .env
+    set +a
+fi
+
 DB_USER_="${DB_USER:-postgres}"
 DB_NAME_="${DB_NAME:-morningstar}"
 
@@ -80,6 +88,9 @@ sleep 3
 
 if [ -f "$MEDIA_FILE" ]; then
     echo "5/5 Відновлюю медіафайли..."
+    # Чистимо поточну /app/media дощенту перед розпаковкою — інакше файли,
+    # яких немає в бекапі (додані пізніше), лишаться сиротами на диску.
+    docker compose exec -T backend sh -c "find /app/media -mindepth 1 -delete"
     docker compose exec -T backend tar xzf - -C /app/media < "$MEDIA_FILE"
 else
     echo "5/5 Медіа-бекап не знайдено, пропускаю (поточні медіафайли лишаються як є)."

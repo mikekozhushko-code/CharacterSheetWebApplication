@@ -8,6 +8,14 @@ export MSYS_NO_PATHCONV=1
 # Завжди працюємо від кореня проєкту, незалежно від того, звідки викликали скрипт
 cd "$(dirname "$0")/.."
 
+# Підтягуємо DB_USER/DB_NAME з .env проєкту, а не покладаємось на те, що вони
+# випадково експортовані в поточному шелі.
+if [ -f .env ]; then
+    set -a
+    source .env
+    set +a
+fi
+
 BACKUP_DIR="./backups"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 SQL_FILE="$BACKUP_DIR/backup_$TIMESTAMP.sql"
