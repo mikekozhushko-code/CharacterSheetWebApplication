@@ -49,8 +49,13 @@ main{
 .wardrobe-characters{
 
     display: flex;
-    justify-content: start;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
     align-items: start;
+    gap: 30px 20px;
+    box-sizing: border-box;
+    padding: 40px 65px 0;
     width: 1168px;
     height: 476px;
     background-image: url('/assets/images/Characters.svg');
@@ -94,11 +99,8 @@ main{
     border-radius: 12px;
     padding: 10px 20px;
     gap: 15px;
-    width: fit-content;
-    min-width: 270px;
+    width: 250px;
     box-shadow: 12px 12px 0px rgba(0,0,0,0.2);
-    margin-top: 40px; 
-    margin-left: 40px;
 
     position: relative;
     perspective: 1000px;
@@ -110,6 +112,28 @@ main{
     transform: rotateY(-10deg) translateY(-5px);
     box-shadow: 0 15px 30px rgba(0,0,0,0.7), 0 0 20px rgba(158, 42, 43, 0.6);
 }
+
+.character-del {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    background: rgba(180, 20, 20, 0.9);
+    border: none;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    padding: 0;
+    z-index: 3;
+}
+.character:hover .character-del { display: flex; }
+.character-del:hover { background: #d32f2f; }
 
 .character-projection {
     position: absolute;
@@ -149,6 +173,8 @@ main{
     color: white;
     line-height: 1;
     transition: transform 0.4s ease;
+    min-width: 0;
+    max-width: 135px;
 }
 
 .character:hover .character-img,
@@ -160,6 +186,10 @@ main{
     font-size: 32px;
     margin: 0;
     margin-bottom: 5px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .class {
@@ -170,10 +200,19 @@ main{
     font-size: 20px;
     color: #e0e0e0;
     margin: 0;
+    max-width: 100%;
 }
 
-.character-class, .character-lvl {
+.character-class {
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.character-lvl {
+    margin: 0;
+    flex-shrink: 0;
 }
 
 .projection-container {

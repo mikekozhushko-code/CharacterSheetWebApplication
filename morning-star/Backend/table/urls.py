@@ -3,6 +3,7 @@ from .views import (
     CreateSessionView, JoinSessionView, SessionDetailView,
     SceneListCreateView, SceneDetailView, MySessionsView,
     TableImageUploadView, SessionPlayersView, MasterCharacterView,
+    KickPlayerView,
 )
 
 urlpatterns = [
@@ -12,6 +13,7 @@ urlpatterns = [
     path('table/my/',                                               MySessionsView.as_view(),       name='my_sessions'),
     path('table/my/<int:pk>/',                                      MySessionsView.as_view(),       name='delete_session'),
     path('table/<str:code>/players/',                               SessionPlayersView.as_view(),   name='session_players'),
+    path('table/<str:code>/players/<int:user_id>/kick/',            KickPlayerView.as_view(),       name='kick_player'),
     path('table/<str:code>/character/<int:character_id>/',          MasterCharacterView.as_view(),  name='master_character_view'),
     path('table/<str:code>/',                                       SessionDetailView.as_view(),    name='table_detail'),
     path('table/<str:code>/scenes/',                                SceneListCreateView.as_view(),  name='scene_list_create'),

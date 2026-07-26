@@ -50,9 +50,17 @@ class TableConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.room_group, self.channel_name)
 
     async def receive(self, text_data):
-        data     = json.loads(text_data)
+        try:
+            data = json.loads(text_data)
+        except (json.JSONDecodeError, TypeError):
+            return
+        if not isinstance(data, dict):
+            return
+
         msg_type = data.get('type')
         payload  = data.get('payload', {})
+        if not isinstance(payload, dict):
+            payload = {}
 
         handlers = {
             'drag_preview':  self.handle_drag_preview,
@@ -120,6 +128,8 @@ class TableConsumer(AsyncWebsocketConsumer):
             pass
 
     async def handle_add_image(self, payload):
+        if not await self.is_master():
+            return
         await self.save_tokens(payload.get('scene_id'), payload.get('tokens', []))
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
@@ -127,6 +137,8 @@ class TableConsumer(AsyncWebsocketConsumer):
         })
 
     async def handle_delete_image(self, payload):
+        if not await self.is_master():
+            return
         await self.save_tokens(payload.get('scene_id'), payload.get('tokens', []))
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
@@ -187,7 +199,10 @@ class TableConsumer(AsyncWebsocketConsumer):
             await self.save_tokens(current_scene_id, current_tokens)
 
         # Отримуємо токени, туман і грід нової сцени
-        tokens, fog_zones, walls, grid = await self.set_active_scene(scene_id)
+        result = await self.set_active_scene(scene_id)
+        if result is None:
+            return
+        tokens, fog_zones, walls, grid = result
 
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
@@ -313,18 +328,18 @@ class TableConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def save_fog(self, scene_id, fog_zones):
         if scene_id is not None:
-            Scene.objects.filter(id=scene_id).update(fog_zones=fog_zones)
+            Scene.objects.filter(id=scene_id, session__code=self.session_code).update(fog_zones=fog_zones)
 
     @database_sync_to_async
     def save_walls(self, scene_id, walls):
         if scene_id is not None:
-            Scene.objects.filter(id=scene_id).update(walls=walls)
+            Scene.objects.filter(id=scene_id, session__code=self.session_code).update(walls=walls)
 
     @database_sync_to_async
     def save_grid(self, scene_id, grid):
         if not scene_id or not grid:
             return
-        Scene.objects.filter(id=scene_id).update(
+        Scene.objects.filter(id=scene_id, session__code=self.session_code).update(
             grid_enabled = grid.get('enabled', True),
             grid_snap    = grid.get('snap', False),
             grid_size    = grid.get('size', 60),
@@ -424,7 +439,7 @@ class TableConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def save_tokens(self, scene_id, tokens):
         if scene_id:
-            Scene.objects.filter(id=scene_id).update(tokens=tokens)
+            Scene.objects.filter(id=scene_id, session__code=self.session_code).update(tokens=tokens)
         else:
             # fallback — зберігаємо в активну сцену
             session = GameSession.objects.get(code=self.session_code)
@@ -440,9 +455,11 @@ class TableConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def set_active_scene(self, scene_id):
+        scene = Scene.objects.filter(id=scene_id, session__code=self.session_code).first()
+        if not scene:
+            return None
         GameSession.objects.filter(code=self.session_code).update(active_scene_id=scene_id)
         Scene.objects.filter(id=scene_id).update(is_visible=False)
-        scene = Scene.objects.get(id=scene_id)
         return scene.tokens, list(scene.fog_zones), _normalize_walls(list(scene.walls)), {
             'enabled': scene.grid_enabled,
             'snap':    scene.grid_snap,
@@ -453,14 +470,17 @@ class TableConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def reveal_scene(self, scene_id):
-        Scene.objects.filter(id=scene_id).update(is_visible=True)
-        scene = Scene.objects.get(id=scene_id)
+        scene = Scene.objects.filter(id=scene_id, session__code=self.session_code).first()
+        if not scene:
+            return []
+        scene.is_visible = True
+        scene.save(update_fields=['is_visible'])
         return scene.tokens
 
     @database_sync_to_async
     def delete_scene(self, scene_id):
-        Scene.objects.filter(id=scene_id).delete()
+        Scene.objects.filter(id=scene_id, session__code=self.session_code).delete()
 
     @database_sync_to_async
     def rename_scene(self, scene_id, name):
-        Scene.objects.filter(id=scene_id).update(name=name)
+        Scene.objects.filter(id=scene_id, session__code=self.session_code).update(name=name)

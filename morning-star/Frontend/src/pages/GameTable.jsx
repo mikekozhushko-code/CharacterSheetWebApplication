@@ -7,6 +7,7 @@ import { useCamera, ZOOM_MIN, ZOOM_MAX, clamp } from '../hooks/useCamera.js';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
 const rollDice      = (sides) => Math.floor(Math.random() * sides) + 1;
+const rollMultiple  = (count, sides) => Array.from({ length: count }, () => rollDice(sides));
 
 function extractVideoId(url) {
     const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -265,6 +266,20 @@ const GridOverlay = React.memo(function GridOverlay({ camera, grid, viewportRef,
 
 const gridSvgStyle = { position: 'absolute', top: 0, left: 0, pointerEvents: 'none' };
 
+// ─── Grid color helpers ────────────────────────────────────────────────────────
+const parseGridColor = (c) => {
+    const m = (c || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+    if (m) {
+        const hex = '#' + [m[1], m[2], m[3]].map(n => (+n).toString(16).padStart(2, '0')).join('');
+        return { hex, alpha: m[4] !== undefined ? parseFloat(m[4]) : 1 };
+    }
+    return { hex: /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#ffffff', alpha: 1 };
+};
+const toRgba = (hex, alpha) => {
+    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+};
+
 // ─── Grid settings panel ──────────────────────────────────────────────────────
 const GridSettings = ({ grid, onChange, onClose }) => (
     <div style={gridPanelStyle}>
@@ -301,7 +316,7 @@ const GridSettings = ({ grid, onChange, onClose }) => (
         <div style={gridRowStyle}>
             <span style={gridLabelStyle}>Колір</span>
             <div style={{ display: 'flex', gap: 4 }}>
-                {['rgba(255,255,255,0.08)', 'rgba(255,196,0,0.15)', 'rgba(255,255,255,0.2)', 'rgba(100,180,255,0.15)'].map(c => (
+                {['rgba(255,255,255,0.08)', 'rgba(255,196,0,0.15)', 'rgba(100,180,255,0.15)', 'rgba(255,255,255,0.75)', 'rgba(0,0,0,0.75)'].map(c => (
                     <div key={c} onClick={() => onChange({ ...grid, color: c })} style={{
                         width: 18, height: 18, borderRadius: 3, cursor: 'pointer', background: c,
                         border: grid.color === c ? '2px solid #ffc400' : '1px solid #555',
@@ -309,6 +324,29 @@ const GridSettings = ({ grid, onChange, onClose }) => (
                 ))}
             </div>
         </div>
+        {(() => {
+            const { hex, alpha } = parseGridColor(grid.color);
+            return (
+                <>
+                    <div style={gridRowStyle}>
+                        <span style={gridLabelStyle}>Свій колір</span>
+                        <input
+                            type="color" value={hex}
+                            onChange={e => onChange({ ...grid, color: toRgba(e.target.value, alpha) })}
+                            style={{ width: 28, height: 22, padding: 0, border: '1px solid #555', borderRadius: 4, background: 'none', cursor: 'pointer' }}
+                        />
+                    </div>
+                    <div style={gridRowStyle}>
+                        <span style={gridLabelStyle}>Непрозорість: {Math.round(alpha * 100)}%</span>
+                        <input
+                            type="range" min="0.05" max="1" step="0.05" value={alpha}
+                            onChange={e => onChange({ ...grid, color: toRgba(hex, +e.target.value) })}
+                            style={{ width: 80, accentColor: '#ffc400' }}
+                        />
+                    </div>
+                </>
+            );
+        })()}
     </div>
 );
 
@@ -501,6 +539,8 @@ const GameTable = () => {
     const [dragging,      setDragging]      = useState(null);
     const [resizing,      setResizing]      = useState(null);
     const [diceLog,       setDiceLog]       = useState([]);
+    const [diceCount,     setDiceCount]     = useState(1);
+    const [diceModifier,  setDiceModifier]  = useState(0);
     const [grid,          setGrid]          = useState(GRID_DEFAULTS);
     const [showGridPanel, setShowGridPanel] = useState(false);
     const [isUploading,    setIsUploading]   = useState(false);
@@ -736,6 +776,12 @@ const GameTable = () => {
             case 'players_update':
                 setSessionPlayers(data.payload);
                 break;
+            case 'player_kicked':
+                if (data.payload.user_id === currentUserIdRef.current) {
+                    alert('Тебе видалено з сесії майстром.');
+                    navigate('/table');
+                }
+                break;
             case 'character_hp_changed':
                 setObjects((prev) => prev.map((o) =>
                     o.character_id === data.payload.character_id
@@ -778,12 +824,14 @@ const GameTable = () => {
 
     // ── Fetch session ─────────────────────────────────────────────────────────
     const [currentUserId, setCurrentUserId] = useState(null);
+    const currentUserIdRef = useRef(null);
 
     useEffect(() => {
         const token = localStorage.getItem('token');
         if (!token) { navigate('/'); return; }
         const userId = String(JSON.parse(atob(token.split('.')[1])).user_id);
         setCurrentUserId(Number(userId));
+        currentUserIdRef.current = Number(userId);
         authApi.get(`/table/${code}/`)
             .then((res) => {
                 setSession(res.data);
@@ -1396,9 +1444,16 @@ const GameTable = () => {
         setRenameValue('');
     };
 
-    const handleRoll = (sides) => wsSend('roll_dice', {
-        dice: `d${sides}`, result: rollDice(sides), time: new Date().toLocaleTimeString(),
-    });
+    const handleRoll = (sides) => {
+        const count = Math.min(Math.max(diceCount, 1), 20);
+        const rolls = rollMultiple(count, sides);
+        const sum = rolls.reduce((a, b) => a + b, 0);
+        const result = sum + diceModifier;
+        const label = `${count > 1 ? count : ''}d${sides}${diceModifier ? (diceModifier > 0 ? `+${diceModifier}` : diceModifier) : ''}`;
+        wsSend('roll_dice', {
+            dice: label, rolls, result, time: new Date().toLocaleTimeString(),
+        });
+    };
 
     // ── Image/token upload ────────────────────────────────────────────────────
     const handleImageUpload = async (e) => {
@@ -1568,6 +1623,15 @@ const GameTable = () => {
             wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u });
             return u;
         });
+    };
+
+    const handleKickPlayer = async (player) => {
+        if (!confirm(`Видалити ${player.character_name || player.username} з сесії?`)) return;
+        try {
+            await authApi.delete(`/table/${code}/players/${player.user_id}/kick/`);
+        } catch (error) {
+            console.error('Kick player error:', error);
+        }
     };
 
     // ── Viewport handlers (pan + drag/resize compose here) ───────────────────
@@ -2191,13 +2255,31 @@ const GameTable = () => {
                             <span>🎲 Dice Roller</span>
                             <span style={{ fontSize: 9, opacity: 0.5 }}>{diceOpen ? '▲' : '▼'}</span>
                         </div>
-                        {diceOpen && (
+                        {diceOpen && (<>
+                        <div style={{ display: 'flex', gap: '5px', marginBottom: '8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1 }}>
+                                <span style={{ color: '#888', fontSize: '11px' }}>к-сть</span>
+                                <input
+                                    type="number" min="1" max="20" value={diceCount}
+                                    onChange={(e) => setDiceCount(Math.min(Math.max(parseInt(e.target.value) || 1, 1), 20))}
+                                    style={diceNumInputStyle}
+                                />
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1 }}>
+                                <span style={{ color: '#888', fontSize: '11px' }}>мод.</span>
+                                <input
+                                    type="number" value={diceModifier}
+                                    onChange={(e) => setDiceModifier(parseInt(e.target.value) || 0)}
+                                    style={diceNumInputStyle}
+                                />
+                            </div>
+                        </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
                             {DICE_TYPES.map((sides) => (
                                 <button key={sides} className="gt-dice-btn" style={sides === 100 ? { ...diceBtnStyle, gridColumn: '1 / -1' } : diceBtnStyle} onClick={() => handleRoll(sides)}>d{sides}</button>
                             ))}
                         </div>
-                        )}
+                        </>)}
                     </div>
 
                     {/* Music Player */}
@@ -2306,10 +2388,15 @@ const GameTable = () => {
                                                 </div>
                                             )}
                                         </div>
-                                        {isMaster && p.character_id && (
+                                        {isMaster && (
                                             <div style={{ display: 'flex', gap: '3px' }}>
-                                                <button onClick={() => window.open(`/table/${code}/character/${p.character_id}`, '_blank')} title="Переглянути лист персонажа" style={genTokenBtnStyle}>👁</button>
-                                                <button onClick={() => handleGenerateToken(p)} title="Згенерувати токен" style={genTokenBtnStyle}>⬡</button>
+                                                {p.character_id && (<>
+                                                    <button onClick={() => window.open(`/table/${code}/character/${p.character_id}`, '_blank')} title="Переглянути лист персонажа" style={genTokenBtnStyle}>👁</button>
+                                                    <button onClick={() => handleGenerateToken(p)} title="Згенерувати токен" style={genTokenBtnStyle}>⬡</button>
+                                                </>)}
+                                                {!isMe && (
+                                                    <button onClick={() => handleKickPlayer(p)} title="Видалити гравця з сесії" style={{ ...genTokenBtnStyle, color: '#f44336', borderColor: '#7a2020' }}>✕</button>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -2450,6 +2537,9 @@ const GameTable = () => {
                                         <span style={{ color: '#555', fontSize: '10px' }}>{entry.time}</span>
                                     </div>
                                     <span style={{ color: '#ffc400', fontWeight: 'bold', fontSize: '13px' }}>{entry.dice} → {entry.result}</span>
+                                    {entry.rolls && entry.rolls.length > 1 && (
+                                        <span style={{ color: '#776a52', fontSize: '11px' }}>[{entry.rolls.join(', ')}]</span>
+                                    )}
                                 </div>
                             ))}
                         </div>
@@ -2579,6 +2669,7 @@ const logListStyle       = { overflowY: 'auto', maxHeight: 200, display: 'flex',
 const panelLabelStyle    = { color: '#c8a030', fontSize: '10px', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '10px', paddingBottom: '6px', borderBottom: '1px solid #2a2015', fontWeight: '700' };
 const logEntryStyle      = { display: 'flex', flexDirection: 'column', gap: '2px', padding: '7px 10px', backgroundColor: '#0d0d0d', borderRadius: '6px', fontSize: '12px', border: '1px solid #1e1a12' };
 const diceBtnStyle       = { backgroundColor: '#0f0d0a', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '9px 4px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', textAlign: 'center', letterSpacing: '0.3px' };
+const diceNumInputStyle  = { width: '100%', backgroundColor: '#0f0d0a', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '4px 6px', fontSize: '12px', outline: 'none' };
 const toolBtnStyle       = { backgroundColor: 'transparent', color: '#ccc', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '7px 13px', cursor: 'pointer', fontSize: '12px', transition: 'all 0.12s', letterSpacing: '0.3px' };
 const btnDangerStyle     = { backgroundColor: 'transparent', color: '#e57373', border: '1px solid #e57373', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer', fontSize: '13px', transition: 'all 0.12s' };
 const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', border: '1px solid #81c784', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer', fontSize: '13px', transition: 'all 0.12s' };

@@ -27,7 +27,7 @@ class CharacterListView(generics.ListAPIView):
     def get_queryset(self):
         return Character.objects.filter(owner=self.request.user).select_related('owner')
 
-class CharacterDetailView(generics.RetrieveUpdateAPIView):
+class CharacterDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CharacterSerializer
     permission_classes = [IsAuthenticated]
 

@@ -159,6 +159,36 @@ class SessionPlayersView(APIView):
         return Response(SessionPlayerSerializer(sp, context={'request': request}).data)
 
 
+class KickPlayerView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, code, user_id):
+        session = get_object_or_404(GameSession, code=code)
+        if session.master != request.user:
+            return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
+        if user_id == session.master_id:
+            return Response({'error': 'Cannot kick the master'}, status=status.HTTP_400_BAD_REQUEST)
+
+        SessionPlayer.objects.filter(session=session, user_id=user_id).delete()
+        session.players.remove(user_id)
+
+        from channels.layers import get_channel_layer
+        from asgiref.sync import async_to_sync
+        channel_layer = get_channel_layer()
+        all_players = SessionPlayer.objects.filter(session=session).select_related('user', 'character')
+        players_data = SessionPlayerSerializer(all_players, many=True, context={'request': request}).data
+        async_to_sync(channel_layer.group_send)(
+            f'table_{session.code}',
+            {'type': 'broadcast', 'message': {'type': 'players_update', 'payload': list(players_data)}},
+        )
+        async_to_sync(channel_layer.group_send)(
+            f'table_{session.code}',
+            {'type': 'broadcast', 'message': {'type': 'player_kicked', 'payload': {'user_id': user_id}}},
+        )
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class MasterCharacterView(APIView):
     permission_classes = [IsAuthenticated]
 

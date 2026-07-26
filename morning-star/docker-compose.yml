@@ -44,6 +44,7 @@ services:
     build: ./Frontend
     volumes:
       - static_data:/static
+      - media_data:/media
     ports:
       - "80:80"
     depends_on:

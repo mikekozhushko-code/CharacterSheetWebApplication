@@ -26,6 +26,17 @@ const Characters = () => {
 
     const handleClick = (id) => navigate(`/character-info/${id}/edit`);
 
+    const handleDelete = async (e, id) => {
+        e.stopPropagation();
+        if (!confirm("Видалити цього персонажа? Це неможливо скасувати.")) return;
+        try {
+            await authApi.delete(`/character-info/${id}/`);
+            setCharacters(prev => prev.filter(c => c.id !== id));
+        } catch (error) {
+            console.error("Delete character error:", error);
+        }
+    };
+
     return (
         <div className="wardrobe-wrapper">
             <Header />
@@ -35,6 +46,7 @@ const Characters = () => {
                     <div className='wardrobe-characters'>
                         {characters.map(char => (
                             <div className="character" key={char.id} onClick={() => handleClick(char.id)}>
+                                <button className="character-del" onClick={e => handleDelete(e, char.id)}>×</button>
                                 <div className="projection-container">
                                     <img className="projection-image" src={char.avatar} alt="Projection" />
                                     <div className="projection-stats">
