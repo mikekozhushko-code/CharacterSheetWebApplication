@@ -1231,8 +1231,11 @@ const GameTable = () => {
         const onKey = (e) => {
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-            const isUndo = e.ctrlKey && !e.shiftKey && e.key === 'z';
-            const isRedo = e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'z'));
+            // e.code is the physical key position (KeyZ/KeyY), independent of the active
+            // keyboard layout — e.key gives the produced character, which on non-Latin
+            // layouts (uk/ru) is a different letter entirely, so Ctrl+Z silently failed.
+            const isUndo = e.ctrlKey && !e.shiftKey && e.code === 'KeyZ';
+            const isRedo = e.ctrlKey && (e.code === 'KeyY' || (e.shiftKey && e.code === 'KeyZ'));
             if (!isUndo && !isRedo) return;
             e.preventDefault();
             isUndo ? undoLast() : redoLast();
@@ -1278,15 +1281,26 @@ const GameTable = () => {
         setFogDrawing(null);
     };
 
-    // Recompute visibility polygons only when tokens or walls change (not on camera move)
+    // Recompute visibility polygons only when tokens or walls change (not on camera move).
+    // During a drag, `objects` gets a new array reference on every mousemove, but only the
+    // dragged token's x/y actually changes — reuse cached polygons for every other token
+    // instead of re-raycasting all of them each frame (computeVisibilityPolygon is O(walls)).
+    const prevVisWallsRef = useRef(null);
     useEffect(() => {
         if (walls.length === 0) { visPolygonsRef.current = []; return; }
+        const wallsChanged = prevVisWallsRef.current !== walls;
+        prevVisWallsRef.current = walls;
+        const prevById = new Map(visPolygonsRef.current.map(v => [v.id, v]));
         visPolygonsRef.current = objects
             .filter(o => o.vision)
-            .map(o => ({
-                id:  o.id,
-                pts: computeVisibilityPolygon(o.x + o.w / 2, o.y + o.h / 2, o.vision, walls),
-            }));
+            .map(o => {
+                const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+                const cached = prevById.get(o.id);
+                if (!wallsChanged && cached && cached.x === cx && cached.y === cy && cached.vision === o.vision) {
+                    return cached;
+                }
+                return { id: o.id, x: cx, y: cy, vision: o.vision, pts: computeVisibilityPolygon(cx, cy, o.vision, walls) };
+            });
     }, [objects, walls]);
 
     // Fog + walls canvas render
