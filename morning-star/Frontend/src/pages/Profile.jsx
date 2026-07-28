@@ -4,7 +4,7 @@ import '../styles/Profile_style.css';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { useLanguage } from '../context/LanguageContext';
-import { authApi, mediaUrl } from '../Api.jsx';
+import { api, authApi, mediaUrl } from '../Api.jsx';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -123,23 +123,21 @@ const ShareModal = ({ isOpen, onClose, characterId }) => {
 
 const ChangePasswordModal = ({ isOpen, onClose, email }) => {
     const { t } = useLanguage();
-    const [step, setStep]               = useState(1);
-    const [code, setCode]               = useState('');
-    const [newPass, setNewPass]         = useState('');
-    const [confirmPass, setConfirmPass] = useState('');
-    const [error, setError]             = useState('');
+    const [status, setStatus] = useState('idle'); // idle | sending | sent
+    const [error, setError]   = useState('');
 
-    const handleClose = () => { setStep(1); setCode(''); setNewPass(''); setConfirmPass(''); setError(''); onClose(); };
+    const handleClose = () => { setStatus('idle'); setError(''); onClose(); };
 
-    const handleVerify = () => {
-        if (!code.trim()) { setError('Enter the verification code'); return; }
-        setError(''); setStep(2);
-    };
-
-    const handleUpdatePassword = () => {
-        if (newPass !== confirmPass) { setError('Passwords do not match'); return; }
-        if (newPass.length < 6)     { setError('Password must be at least 6 characters'); return; }
-        setError(''); handleClose();
+    const handleSendLink = async () => {
+        setStatus('sending');
+        setError('');
+        try {
+            await api.post('/password-reset/', { email });
+            setStatus('sent');
+        } catch {
+            setError(t('resetLinkError'));
+            setStatus('idle');
+        }
     };
 
     if (!isOpen) return null;
@@ -152,38 +150,24 @@ const ChangePasswordModal = ({ isOpen, onClose, email }) => {
                     <button className="epic-close-btn" onClick={handleClose}>×</button>
                 </div>
                 <div className="epic-modal-body">
-                    {step === 1 ? (
-                        <div className="security-step">
+                    <div className="security-step">
+                        {status === 'sent' ? (
+                            <p className="security-msg">{t('resetLinkSent')}</p>
+                        ) : (
                             <p className="security-msg">
                                 {t('securityMsg')} <br/>
                                 <span className="highlight-email">{getMaskedEmail(email)}</span>
                             </p>
-                            <div className="epic-field-group">
-                                <label>{t('verificationCode')}</label>
-                                <input type="text" placeholder="XB-99-21" className="epic-input text-center"
-                                    value={code} onChange={(e) => setCode(e.target.value)}/>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="security-step">
-                            <div className="epic-field-group">
-                                <label>{t('newPassword')}</label>
-                                <input type="password" placeholder="••••••" className="epic-input"
-                                    value={newPass} onChange={(e) => setNewPass(e.target.value)}/>
-                            </div>
-                            <div className="epic-field-group">
-                                <label>{t('confirmPassword')}</label>
-                                <input type="password" placeholder="••••••" className="epic-input"
-                                    value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)}/>
-                            </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                     {error && <p className="epic-error">{error}</p>}
                 </div>
                 <div className="epic-modal-footer">
-                    {step === 1
-                        ? <button className="epic-btn-save" onClick={handleVerify}>{t('verifyRune')}</button>
-                        : <button className="epic-btn-save" onClick={handleUpdatePassword}>{t('updatePassBtn')}</button>
+                    {status === 'sent'
+                        ? <button className="epic-btn-save" onClick={handleClose}>{t('close')}</button>
+                        : <button className="epic-btn-save" onClick={handleSendLink} disabled={status === 'sending'}>
+                              {t('sendResetLink')}
+                          </button>
                     }
                 </div>
             </div>

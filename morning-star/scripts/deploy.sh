@@ -27,19 +27,9 @@ if command -v ufw &> /dev/null; then
 fi
 
 # ── .env: генеруємо один раз при першому деплої ─────────────────────────────
-SERVER_IP=$(curl -s -4 ifconfig.me || hostname -I | awk '{print $1}')
+bash "$(dirname "$0")/init_env.sh"
 
-if [ ! -f .env ]; then
-    echo ".env не знайдено — створюю з .env.example і генерую секрети для IP ${SERVER_IP}..."
-    cp .env.example .env
-    SECRET_KEY=$(openssl rand -base64 45 | tr -d '\n')
-    DB_PASSWORD=$(openssl rand -hex 16)
-    sed -i "s|your-secret-key-here|${SECRET_KEY}|"                  .env
-    sed -i "s|your-db-password|${DB_PASSWORD}|"                     .env
-    sed -i "s|ALLOWED_HOSTS=.*|ALLOWED_HOSTS=localhost,127.0.0.1,${SERVER_IP}|" .env
-    sed -i "s|CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=http://${SERVER_IP}|" .env
-    echo "Готово. DEBUG лишається False (як у .env.example) — не вмикай на проді."
-fi
+SERVER_IP=$(curl -s -4 ifconfig.me || hostname -I | awk '{print $1}')
 
 # ── Код ──────────────────────────────────────────────────────────────────────
 if [ -d .git ]; then

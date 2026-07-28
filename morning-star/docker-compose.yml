@@ -41,7 +41,10 @@ services:
              daphne -b 0.0.0.0 -p 8000 config.asgi:application"
 
   frontend:
-    build: ./Frontend
+    build:
+      context: ./Frontend
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
     volumes:
       - static_data:/static
       - media_data:/media

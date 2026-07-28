@@ -6,6 +6,8 @@ class CustomUser(AbstractUser):
     email = models.EmailField(unique=True)
     is_player = models.BooleanField(default=True)
     is_dm = models.BooleanField(default=False)
+    is_email_verified = models.BooleanField(default=False)
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
 
 class Profile(models.Model):
     user = models.OneToOneField(CustomUser, on_delete=models.CASCADE, related_name="profile")

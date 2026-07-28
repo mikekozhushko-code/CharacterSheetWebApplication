@@ -1,0 +1,12 @@
+{% extends "accounts/emails/base_email.html" %}
+
+{% block body %}
+<p style="margin:0 0 16px;">Вітаємо, <strong style="color:#FF9D00;">{{ user.username }}</strong>!</p>
+<p style="margin:0 0 8px;">Підтвердіть свою електронну пошту, щоб активувати акаунт і почати пригоду.</p>
+{% endblock %}
+
+{% block button_text %}Підтвердити пошту{% endblock %}
+
+{% block footer_note %}
+Якщо ви не реєструвалися в Morning Star, просто проігноруйте цей лист.
+{% endblock %}

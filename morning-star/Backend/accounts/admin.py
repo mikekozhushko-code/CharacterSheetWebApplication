@@ -1,3 +1,3 @@
 from django.contrib import admin
 
-# Register your models here.
+# CustomUser admin is registered in characters/admin.py.

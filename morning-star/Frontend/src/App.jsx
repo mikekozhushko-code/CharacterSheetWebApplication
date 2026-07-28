@@ -9,6 +9,9 @@ import PublicRoute from './components/PublicRoute.jsx';
 
 const LoginPage       = lazy(() => import('./pages/LoginPage'));
 const RegistrationPage= lazy(() => import('./pages/RegistrationPage'));
+const VerifyEmailPage    = lazy(() => import('./pages/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage  = lazy(() => import('./pages/ResetPasswordPage'));
 const Characters      = lazy(() => import('./pages/Characters.jsx'));
 const Wardrobe_c      = lazy(() => import('./pages/Wardrobe_c'));
 const Character_info  = lazy(() => import('./pages/Character_info'));
@@ -40,6 +43,9 @@ function App() {
             <Routes>
               <Route path="/" element={<PublicRoute><LoginPage /></PublicRoute>} />
               <Route path="/registration" element={<PublicRoute><RegistrationPage /></PublicRoute>} />
+              <Route path="/forgot-password" element={<PublicRoute><ForgotPasswordPage /></PublicRoute>} />
+              <Route path="/verify-email/:uid/:token" element={<VerifyEmailPage />} />
+              <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
 
               <Route path="/profile"     element={<PrivateRoute><Profile /></PrivateRoute>} />
               <Route path="/character"   element={<PrivateRoute><Characters /></PrivateRoute>} />

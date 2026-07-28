@@ -14,6 +14,9 @@ class CustomUserAdmin(UserAdmin):
         return obj.character.count()
     character_count.short_description = "Character"
 
-    list_display = UserAdmin.list_display + ("character_count",)
+    list_display = UserAdmin.list_display + ("character_count", "is_email_verified", "google_sub")
+    fieldsets = UserAdmin.fieldsets + (
+        ("Account linking", {"fields": ("is_player", "is_dm", "is_email_verified", "google_sub")}),
+    )
 
 admin.site.register(CustomUser, CustomUserAdmin)

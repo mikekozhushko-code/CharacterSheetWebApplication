@@ -220,13 +220,11 @@ export const translations = {
 
         // Security Modal
         arcaneSecurity: "Arcane Security",
-        securityMsg: "To secure your grimoire, we sent a magic rune to:",
-        verificationCode: "Verification Code",
-        verifyRune: "Verify Rune",
-        newPassword: "New Password",
-        confirmPassword: "Confirm Password",
-        updatePassBtn: "Update Password",
-        
+        securityMsg: "To change your password, we'll send a reset link to:",
+        sendResetLink: "Send Reset Link",
+        resetLinkSent: "Link sent! Check your inbox to set a new password.",
+        resetLinkError: "Could not send the link. Please try again.",
+
         // Themes
         tavern: "The Tavern",
         forest: "Dark Forest",
@@ -443,12 +441,10 @@ export const translations = {
 
         // Security Modal
         arcaneSecurity: "Магічний захист",
-        securityMsg: "Щоб захистити ваш гримуар, ми відправили магічну руну на:",
-        verificationCode: "Код верифікації",
-        verifyRune: "Перевірити руну",
-        newPassword: "Новий пароль",
-        confirmPassword: "Підтвердити пароль",
-        updatePassBtn: "Оновити пароль",
+        securityMsg: "Щоб змінити пароль, ми надішлемо посилання на:",
+        sendResetLink: "Надіслати посилання",
+        resetLinkSent: "Посилання надіслано! Перевірте пошту, щоб встановити новий пароль.",
+        resetLinkError: "Не вдалося надіслати лист. Спробуйте ще раз.",
 
         // Themes
         tavern: "Таверна",
