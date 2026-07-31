@@ -522,6 +522,7 @@ const GameTable = () => {
     const redoStackRef       = useRef([]);
     const objectsRef         = useRef([]);   // mirrors `objects` state, read at undo/redo-snapshot time
     const dragUndoSnapshotRef = useRef(null); // objects array as it was before the current drag/resize gesture
+    const fieldChangeDebounceRef = useRef(null); // timer for debounced token field (notes/HP) WS send
     const wallsRef           = useRef([]);   // mirrors `walls` state
     const fogZonesRef        = useRef([]);   // mirrors `fogZones` state
     const visPolygonsRef     = useRef([]); // cached per-token visibility polygons, recomputed only on objects/walls change
@@ -1616,7 +1617,13 @@ const GameTable = () => {
                 ? { ...o, [field]: field === 'notes' ? value : (value === '' ? null : Number(value)) }
                 : o
             );
-            wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u });
+            objectsRef.current = u;
+            // Debounced: this fires on every keystroke, so we batch the WS send/DB write
+            // instead of round-tripping (and risking a self-echo overwrite) per character.
+            clearTimeout(fieldChangeDebounceRef.current);
+            fieldChangeDebounceRef.current = setTimeout(() => {
+                wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: objectsRef.current });
+            }, 400);
             return u;
         });
     };

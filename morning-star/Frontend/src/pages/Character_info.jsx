@@ -151,17 +151,17 @@ const SkillPanel = ({ skill, onClick, t }) => {
 };
 
 /** Inline-editable attack row (name / bonus / damage / delete). */
-const AttackRow = ({ attack, onUpdate, onRemove }) => (
+const AttackRow = ({ attack, onUpdate, onCommit, onRemove }) => (
     <div className="attack-row-clean">
         <input type="text" className="clean-input name" value={attack.name}
-            onChange={(e) => onUpdate(attack.id, 'name', e.target.value)}/>
+            onChange={(e) => onUpdate(attack.id, 'name', e.target.value)} onBlur={onCommit}/>
         <div className="bonus-box">
             <input type="text" className="clean-input bonus" value={attack.bonus}
-                onChange={(e) => onUpdate(attack.id, 'bonus', e.target.value)}/>
+                onChange={(e) => onUpdate(attack.id, 'bonus', e.target.value)} onBlur={onCommit}/>
         </div>
         <div className="damage-box">
             <input type="text" className="clean-input damage" value={attack.damage}
-                onChange={(e) => onUpdate(attack.id, 'damage', e.target.value)}/>
+                onChange={(e) => onUpdate(attack.id, 'damage', e.target.value)} onBlur={onCommit}/>
         </div>
         <button className="clean-delete-btn" onClick={() => onRemove(attack.id)}>−</button>
     </div>
@@ -679,11 +679,13 @@ const Character_info = () => {
         updateField('attacks', updated);
     };
 
+    // Local update on every keystroke; network PATCH deferred to onBlur (see AttackRow)
+    // to avoid a request per character and the response echo overwriting in-progress typing.
     const updateAttack = (attackId, field, value) => {
-        const updated = attacks.map((att) => att.id === attackId ? { ...att, [field]: value } : att);
-        setAttacks(updated);
-        updateField('attacks', updated);
+        setAttacks((prev) => prev.map((att) => att.id === attackId ? { ...att, [field]: value } : att));
     };
+
+    const saveAttacks = () => updateField('attacks', attacks);
 
     const removeAttack = (attackId) => {
         const updated = attacks.filter((att) => att.id !== attackId);
@@ -936,7 +938,7 @@ const Character_info = () => {
                                     </div>
                                     <div className="attacks-list-clean">
                                         {attacks.map((att) => (
-                                            <AttackRow key={att.id} attack={att} onUpdate={updateAttack} onRemove={removeAttack}/>
+                                            <AttackRow key={att.id} attack={att} onUpdate={updateAttack} onCommit={saveAttacks} onRemove={removeAttack}/>
                                         ))}
                                     </div>
                                     {/* Saved on blur — avoids a PATCH request on every keystroke */}

@@ -131,9 +131,12 @@ class TableConsumer(AsyncWebsocketConsumer):
         if not await self.is_master():
             return
         await self.save_tokens(payload.get('scene_id'), payload.get('tokens', []))
+        # Sender already applied this locally — echoing it back mid-typing (e.g. token
+        # notes) would overwrite the in-progress local edit with a stale snapshot.
         await self.channel_layer.group_send(self.room_group, {
-            'type':    'broadcast',
-            'message': {'type': 'add_image', 'payload': payload}
+            'type':           'broadcast_except_sender',
+            'sender_channel': self.channel_name,
+            'message':        {'type': 'add_image', 'payload': payload}
         })
 
     async def handle_delete_image(self, payload):
@@ -141,8 +144,9 @@ class TableConsumer(AsyncWebsocketConsumer):
             return
         await self.save_tokens(payload.get('scene_id'), payload.get('tokens', []))
         await self.channel_layer.group_send(self.room_group, {
-            'type':    'broadcast',
-            'message': {'type': 'delete_image', 'payload': payload}
+            'type':           'broadcast_except_sender',
+            'sender_channel': self.channel_name,
+            'message':        {'type': 'delete_image', 'payload': payload}
         })
 
     async def handle_ping_map(self, payload):
