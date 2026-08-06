@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { authApi } from '../Api.jsx';
 import { useGameWebSocket } from '../hooks/useGameWebSocket.js';
 import { useCamera, ZOOM_MIN, ZOOM_MAX, clamp } from '../hooks/useCamera.js';
+import TokenTemplateModal from '../components/TokenTemplateModal.jsx';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
@@ -354,6 +355,54 @@ const gridPanelStyle  = { position: 'absolute', bottom: 'calc(100% + 8px)', left
 const gridRowStyle    = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 };
 const gridLabelStyle  = { fontSize: 12, color: '#aaa' };
 
+// ─── Pencil settings panel ─────────────────────────────────────────────────
+const PENCIL_COLORS = ['#ff6b35', '#ffc400', '#e74c3c', '#64b5f6', '#81c784', '#ffffff'];
+
+const PencilSettings = ({ color, width, onColorChange, onWidthChange, onClose }) => (
+    <div style={gridPanelStyle}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <span style={{ color: '#ffc400', fontSize: 13, fontWeight: 'bold', letterSpacing: 1 }}>✏️ PENCIL</span>
+            <button style={{ background: 'none', border: 'none', color: '#666', cursor: 'pointer', fontSize: 16 }} onClick={onClose}>✕</button>
+        </div>
+        <div style={gridRowStyle}>
+            <span style={gridLabelStyle}>Колір</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+                {PENCIL_COLORS.map(c => (
+                    <div key={c} onClick={() => onColorChange(c)} style={{
+                        width: 18, height: 18, borderRadius: 3, cursor: 'pointer', background: c,
+                        border: color === c ? '2px solid #ffc400' : '1px solid #555',
+                    }} />
+                ))}
+            </div>
+        </div>
+        <div style={gridRowStyle}>
+            <span style={gridLabelStyle}>Свій колір</span>
+            <input
+                type="color" value={color}
+                onChange={e => onColorChange(e.target.value)}
+                style={{ width: 28, height: 22, padding: 0, border: '1px solid #555', borderRadius: 4, background: 'none', cursor: 'pointer' }}
+            />
+        </div>
+        <div style={gridRowStyle}>
+            <span style={gridLabelStyle}>Товщина: {width}px</span>
+            <input
+                type="range" min="1" max="20" value={width}
+                onChange={e => onWidthChange(+e.target.value)}
+                style={{ width: 80, accentColor: '#ffc400' }}
+            />
+        </div>
+    </div>
+);
+
+// Distance from point (px,py) to segment (ax,ay)-(bx,by) — used for eraser hit-testing
+function distToSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    let t = lenSq > 0 ? ((px - ax) * dx + (py - ay) * dy) / lenSq : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
 // ─── Calendar panel (popup, master-only) ─────────────────────────────────────
 const calStepBtnStyle    = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 3, color: '#aaa', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4, transition: 'all 0.1s' };
 const calendarPopupStyle = { position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: '#110e09', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, width: 272, boxShadow: '0 6px 28px rgba(0,0,0,0.75)' };
@@ -547,6 +596,11 @@ const GameTable = () => {
     const [isUploading,    setIsUploading]   = useState(false);
     const [sessionPlayers, setSessionPlayers] = useState([]); // { user_id, username, character_id, character_name, character_avatar, hp_current, hp_max }
 
+    const [tokenTemplates,    setTokenTemplates]    = useState([]);
+    const [templatesOpen,     setTemplatesOpen]     = useState(true);
+    const [showTemplateModal, setShowTemplateModal] = useState(false);
+    const [editingTemplate,   setEditingTemplate]   = useState(null);
+
     const [fogZones,      setFogZones]      = useState([]);
     const [fogMode,       setFogMode]       = useState(false);
     const [fogDrawing,    setFogDrawing]    = useState(null);
@@ -555,6 +609,16 @@ const GameTable = () => {
     const [wallMode,    setWallMode]    = useState(false);
     const [wallPts,     setWallPts]     = useState([]);
     const [wallPreview, setWallPreview] = useState(null);
+
+    const [drawings,        setDrawings]        = useState([]); // [{ id, pts, color, width }]
+    const [pencilMode,      setPencilMode]      = useState(false);
+    const [eraserMode,      setEraserMode]      = useState(false);
+    const [pencilColor,     setPencilColor]     = useState(PENCIL_COLORS[0]);
+    const [pencilWidth,     setPencilWidth]     = useState(4);
+    const [showPencilPanel, setShowPencilPanel] = useState(false);
+    const [currentStroke,   setCurrentStroke]   = useState(null); // { pts, color, width } — in-progress
+    const drawingsRef       = useRef([]);        // mirrors `drawings` state
+    const drawingsCanvasRef = useRef(null);
 
     const [rulerMode,   setRulerMode]   = useState(false);
     const [rulerStart,  setRulerStart]  = useState(null); // { x, y } canvas coords
@@ -611,6 +675,7 @@ const GameTable = () => {
     useEffect(() => { objectsRef.current = objects; }, [objects]);
     useEffect(() => { wallsRef.current = walls; }, [walls]);
     useEffect(() => { fogZonesRef.current = fogZones; }, [fogZones]);
+    useEffect(() => { drawingsRef.current = drawings; }, [drawings]);
 
     // ── YouTube IFrame API setup ───────────────────────────────────────────────
     useEffect(() => {
@@ -702,6 +767,7 @@ const GameTable = () => {
                 setSessionPlayers(data.payload.players || []);
                 setFogZones(data.payload.fog_zones || []);
                 setWalls((data.payload.walls || []).map(normalizeWall));
+                setDrawings(data.payload.drawings || []);
                 if (data.payload.grid) setGrid(data.payload.grid);
                 if (data.payload.initiative) {
                     const init = data.payload.initiative;
@@ -743,6 +809,7 @@ const GameTable = () => {
                 setIsVisible(false);
                 setFogZones(data.payload.fog_zones || []);
                 setWalls((data.payload.walls || []).map(normalizeWall));
+                setDrawings(data.payload.drawings || []);
                 if (data.payload.grid) setGrid(data.payload.grid);
                 setScenes((prev) => {
                     const scene = prev.find((s) => s.id === data.payload.scene_id);
@@ -770,6 +837,9 @@ const GameTable = () => {
                 break;
             case 'update_walls':
                 setWalls((data.payload.walls || []).map(normalizeWall));
+                break;
+            case 'update_drawings':
+                setDrawings(data.payload.drawings || []);
                 break;
             case 'update_initiative':
                 setInitiativeList(data.payload.list || []);
@@ -839,7 +909,8 @@ const GameTable = () => {
         authApi.get(`/table/${code}/`)
             .then((res) => {
                 setSession(res.data);
-                setIsMaster(String(res.data.master) === userId);
+                const master = String(res.data.master) === userId;
+                setIsMaster(master);
                 if (res.data.active_scene?.grid_enabled !== undefined) {
                     setGrid({
                         enabled: res.data.active_scene.grid_enabled,
@@ -849,9 +920,71 @@ const GameTable = () => {
                         type:    res.data.active_scene.grid_type || 'square',
                     });
                 }
+                if (master) fetchTemplates();
             })
             .catch((err) => console.error('GET /table error:', err));
+    }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // ── Token templates ───────────────────────────────────────────────────────
+    const fetchTemplates = useCallback(() => {
+        authApi.get(`/table/${code}/templates/`)
+            .then((res) => setTokenTemplates(res.data))
+            .catch((err) => console.error('GET templates error:', err));
     }, [code]);
+
+    const handleSaveTemplate = async (formData) => {
+        const res = editingTemplate
+            ? await authApi.patch(`/table/${code}/templates/${editingTemplate.id}/`, formData)
+            : await authApi.post(`/table/${code}/templates/`, formData);
+        setTokenTemplates((prev) => editingTemplate
+            ? prev.map((t) => (t.id === res.data.id ? res.data : t))
+            : [res.data, ...prev]);
+        setShowTemplateModal(false);
+        setEditingTemplate(null);
+    };
+
+    const handleDeleteTemplate = async (template) => {
+        if (!confirm(`Видалити шаблон "${template.name}"?`)) return;
+        try {
+            await authApi.delete(`/table/${code}/templates/${template.id}/`);
+            setTokenTemplates((prev) => prev.filter((t) => t.id !== template.id));
+        } catch (err) {
+            console.error('Delete template error:', err);
+        }
+    };
+
+    const spawnTokenFromTemplate = (template, pos) => {
+        const snapped = pos
+            ? snapToGrid(pos.x - grid.size / 2, pos.y - grid.size / 2)
+            : snapToGrid(200, 200);
+        const newToken = {
+            id: Date.now(), type: 'token', ...snapped, w: grid.size, h: grid.size,
+            src: template.avatar || null, label: template.name, borderColor: template.border_color,
+            template_id: template.id,
+            hp_current: template.hp_max, hp_max: template.hp_max,
+            str: template.str, dex: template.dex, con: template.con,
+            int: template.int, wis: template.wis, chr: template.chr,
+            str_save: template.str_save, dex_save: template.dex_save, con_save: template.con_save,
+            int_save: template.int_save, wis_save: template.wis_save, chr_save: template.chr_save,
+            ac: template.ac, speed: template.speed, prof: template.prof,
+            attacks: template.attacks, notes: template.notes,
+        };
+        pushUndo('tokens', objectsRef.current);
+        setObjects((prev) => {
+            const u = [...prev, newToken];
+            wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: u });
+            return u;
+        });
+    };
+
+    const onTemplateDrop = (e) => {
+        e.preventDefault();
+        const templateId = e.dataTransfer.getData('application/x-token-template-id');
+        if (!templateId) return;
+        const template = tokenTemplates.find((t) => String(t.id) === templateId);
+        if (!template) return;
+        spawnTokenFromTemplate(template, toCanvasCoords(e.clientX, e.clientY));
+    };
 
     // ── Helpers ───────────────────────────────────────────────────────────────
     const snapToGrid = useCallback((x, y) => {
@@ -930,10 +1063,17 @@ const GameTable = () => {
         } else if (type === 'fog') {
             setFogZones(state);
             wsSend('update_fog', { scene_id: activeSceneIdRef.current, fog_zones: state });
+        } else if (type === 'drawings') {
+            setDrawings(state);
+            wsSend('update_drawings', { scene_id: activeSceneIdRef.current, drawings: state });
         }
     }, [wsSend]);
 
-    const currentStateFor = (type) => type === 'tokens' ? objectsRef.current : type === 'walls' ? wallsRef.current : fogZonesRef.current;
+    const currentStateFor = (type) =>
+        type === 'tokens' ? objectsRef.current :
+        type === 'walls'  ? wallsRef.current :
+        type === 'drawings' ? drawingsRef.current :
+        fogZonesRef.current;
 
     const undoLast = useCallback(() => {
         const entry = undoStackRef.current.pop();
@@ -966,6 +1106,58 @@ const GameTable = () => {
     }, [wsSend]);
 
     const handleClearWalls = () => handleUpdateWalls([]);
+
+    // ── Pencil drawings ───────────────────────────────────────────────────────
+    const handleUpdateDrawings = useCallback((updated) => {
+        pushUndo('drawings', drawingsRef.current);
+        setDrawings(updated);
+        wsSend('update_drawings', { scene_id: activeSceneIdRef.current, drawings: updated });
+    }, [wsSend]);
+
+    const handleClearDrawings = () => handleUpdateDrawings([]);
+
+    // Clear in-progress stroke / eraser sub-mode when exiting pencil mode
+    useEffect(() => {
+        if (!pencilMode) { setCurrentStroke(null); setEraserMode(false); }
+    }, [pencilMode]);
+
+    const onPencilMouseDown = (e) => {
+        if (!pencilMode || eraserMode || e.button !== 0) return;
+        e.stopPropagation();
+        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        setCurrentStroke({ pts: [{ x, y }], color: pencilColor, width: pencilWidth });
+    };
+
+    const onPencilMouseMove = (e) => {
+        if (!pencilMode || eraserMode || !currentStroke) return;
+        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        setCurrentStroke((prev) => prev ? { ...prev, pts: [...prev.pts, { x, y }] } : prev);
+    };
+
+    const onPencilMouseUp = () => {
+        if (!pencilMode) return;
+        if (currentStroke && currentStroke.pts.length >= 2) {
+            handleUpdateDrawings([...drawingsRef.current, { id: String(Date.now()), ...currentStroke }]);
+        }
+        setCurrentStroke(null);
+    };
+
+    const onPencilErase = (e) => {
+        if (!pencilMode || !eraserMode || e.button !== 0) return;
+        e.stopPropagation();
+        const { x, y } = toCanvasCoords(e.clientX, e.clientY);
+        const threshold = 10 / camera.zoom;
+        const hit = drawings.find((d) => {
+            const half = (d.width || 4) / 2;
+            if (d.pts.length === 1) return Math.hypot(x - d.pts[0].x, y - d.pts[0].y) <= threshold + half;
+            for (let i = 0; i < d.pts.length - 1; i++) {
+                const a = d.pts[i], b = d.pts[i + 1];
+                if (distToSegment(x, y, a.x, a.y, b.x, b.y) <= threshold + half) return true;
+            }
+            return false;
+        });
+        if (hit) handleUpdateDrawings(drawings.filter((d) => d.id !== hit.id));
+    };
 
     // ── Initiative tracker ────────────────────────────────────────────────────
     const sendInitiative = useCallback((list, turnId, round, visible) => {
@@ -1303,6 +1495,39 @@ const GameTable = () => {
                 return { id: o.id, x: cx, y: cy, vision: o.vision, pts: computeVisibilityPolygon(cx, cy, o.vision, walls) };
             });
     }, [objects, walls]);
+
+    // Pencil drawings canvas render
+    useLayoutEffect(() => {
+        const canvas = drawingsCanvasRef.current;
+        const viewport = viewportRef.current;
+        if (!canvas || !viewport) return;
+
+        const vw = viewport.clientWidth;
+        const vh = viewport.clientHeight;
+        if (canvas.width !== vw) canvas.width = vw;
+        if (canvas.height !== vh) canvas.height = vh;
+
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, vw, vh);
+
+        const { zoom, x: camX, y: camY } = camera;
+        const strokes = currentStroke ? [...drawings, currentStroke] : drawings;
+        if (strokes.length === 0) return;
+
+        ctx.lineCap  = 'round';
+        ctx.lineJoin = 'round';
+        strokes.forEach((s) => {
+            if (s.pts.length < 2) return;
+            ctx.beginPath();
+            s.pts.forEach(({ x, y }, i) => {
+                const sx = x * zoom + camX, sy = y * zoom + camY;
+                i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+            });
+            ctx.strokeStyle = s.color;
+            ctx.lineWidth   = (s.width || 4) * zoom;
+            ctx.stroke();
+        });
+    }, [drawings, currentStroke, camera, showRightPanel, showScenesPanel]);
 
     // Fog + walls canvas render
     useLayoutEffect(() => {
@@ -1671,6 +1896,10 @@ const GameTable = () => {
             return;
         }
         if (wallMode) return;
+        if (pencilMode) {
+            eraserMode ? onPencilErase(e) : onPencilMouseDown(e);
+            return;
+        }
         if (fogMode) {
             if (e.button !== 1) {
                 const { x, y } = toCanvasCoords(e.clientX, e.clientY);
@@ -1694,6 +1923,10 @@ const GameTable = () => {
             onWallMouseMove(e);
             return;
         }
+        if (pencilMode) {
+            onPencilMouseMove(e);
+            return;
+        }
         if (fogMode) {
             if (dragging || resizing) { onMouseMove(e); } else { onFogMouseMove(e); }
             return;
@@ -1704,6 +1937,10 @@ const GameTable = () => {
         onPanEnd(e);
         if (rulerMode) return; // ruler stays until mode is toggled off
         if (wallMode) return;
+        if (pencilMode) {
+            onPencilMouseUp();
+            return;
+        }
         if (fogMode) {
             if (dragging || resizing) { onMouseUp(); } else { onFogMouseUp(); }
             return;
@@ -1937,9 +2174,11 @@ const GameTable = () => {
                                 onMouseDown={onViewportMouseDown}
                                 onMouseMove={onViewportMouseMove}
                                 onMouseUp={onViewportMouseUp}
-                                onMouseLeave={() => { isPanning.current = false; onMouseUp(); if (wallMode) setWallPreview(null); }}
+                                onMouseLeave={() => { isPanning.current = false; onMouseUp(); if (wallMode) setWallPreview(null); if (pencilMode) onPencilMouseUp(); }}
                                 onClick={wallMode ? onWallClick : undefined}
                                 onContextMenu={wallMode ? onWallRightClick : onContextMenu}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={onTemplateDrop}
                             >
                                 {/* Layer 1 — background images */}
                                 <div style={{ ...transformStyle, zIndex: 1, pointerEvents: 'none' }}>
@@ -1962,7 +2201,7 @@ const GameTable = () => {
                                 <GridOverlay camera={camera} grid={grid} viewportRef={viewportRef} zIndex={2} />
 
                                 {/* Layer 3 — tokens */}
-                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : fogMode ? 'crosshair' : rulerMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={wallMode ? undefined : onMouseDown}>
+                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : pencilMode ? 'crosshair' : fogMode ? 'crosshair' : rulerMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={(wallMode || pencilMode) ? undefined : onMouseDown}>
                                     {objects
                                         .filter(obj => isMaster || !obj.hidden)
                                         .map((obj) => {
@@ -1984,7 +2223,7 @@ const GameTable = () => {
                                                 {/* The visual circle / rect */}
                                                 <div style={{
                                                     width: '100%', height: '100%',
-                                                    border: selectedId === obj.id ? '2px solid #ffc400' : isActiveTurn ? '2px solid #00e5ff' : '2px solid transparent',
+                                                    border: selectedId === obj.id ? '2px solid #ffc400' : isActiveTurn ? '2px solid #00e5ff' : obj.borderColor ? `2px solid ${obj.borderColor}` : '2px solid transparent',
                                                     borderRadius: obj.type === 'token' ? '50%' : '4px',
                                                     overflow: 'hidden',
                                                     backgroundColor: obj.type === 'token' ? '#2a1f00' : 'transparent',
@@ -2032,21 +2271,31 @@ const GameTable = () => {
                                     })}
                                 </div>
 
+                                {/* Layer 3.5 — pencil drawings (below fog, so fog hides them outside vision) */}
+                                <canvas
+                                    ref={drawingsCanvasRef}
+                                    style={{
+                                        position: 'absolute', top: 0, left: 0,
+                                        width: '100%', height: '100%', zIndex: 4,
+                                        pointerEvents: 'none',
+                                    }}
+                                />
+
                                 {/* Layer 4 — fog canvas (above tokens so fog hides them; vision circles cut through) */}
                                 <canvas
                                     ref={fogCanvasRef}
                                     style={{
                                         position: 'absolute', top: 0, left: 0,
-                                        width: '100%', height: '100%', zIndex: 4,
+                                        width: '100%', height: '100%', zIndex: 5,
                                         pointerEvents: 'none',
                                         cursor: fogMode ? 'crosshair' : 'default',
                                     }}
                                 />
 
                                 {/* Layer 5 — click targets for images */}
-                                <div style={{ ...transformStyle, zIndex: 5, pointerEvents: 'none' }}>
+                                <div style={{ ...transformStyle, zIndex: 6, pointerEvents: 'none' }}>
                                     {objects.filter(o => o.type === 'image').map((obj) => (
-                                        <div key={obj.id} onMouseDown={wallMode ? undefined : onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: wallMode ? 'crosshair' : 'grab', pointerEvents: 'auto' }}>
+                                        <div key={obj.id} onMouseDown={(wallMode || pencilMode) ? undefined : onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: wallMode ? 'crosshair' : 'grab', pointerEvents: 'auto' }}>
                                             {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
                                         </div>
                                     ))}
@@ -2066,7 +2315,7 @@ const GameTable = () => {
                                     const mx = (sx + ex) / 2;
                                     const my = (sy + ey) / 2;
                                     return (
-                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 6, pointerEvents: 'none', overflow: 'visible' }}>
+                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 7, pointerEvents: 'none', overflow: 'visible' }}>
                                             <line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#64b5f6" strokeWidth={2} strokeDasharray="8 4" />
                                             <circle cx={sx} cy={sy} r={5} fill="#64b5f6" />
                                             <circle cx={ex} cy={ey} r={5} fill="#64b5f6" />
@@ -2085,7 +2334,7 @@ const GameTable = () => {
                                     const cellSize = grid.size || 60;
                                     const margin = 44;
                                     return (
-                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 7, pointerEvents: 'none', overflow: 'hidden' }}>
+                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 8, pointerEvents: 'none', overflow: 'hidden' }}>
                                             {pings.map(ping => {
                                                 const sx = ping.x * camera.zoom + camera.x;
                                                 const sy = ping.y * camera.zoom + camera.y;
@@ -2179,7 +2428,7 @@ const GameTable = () => {
 
                                     <button
                                         style={{ ...toolBtnStyle, color: fogMode ? '#ffc400' : '#ccc', borderColor: fogMode ? '#ffc400' : '#3a2e1e', backgroundColor: fogMode ? '#2a1700' : 'transparent', fontWeight: fogMode ? '600' : 'normal' }}
-                                        onClick={() => { setFogMode(p => !p); setWallMode(false); }}
+                                        onClick={() => { setFogMode(p => !p); setWallMode(false); setPencilMode(false); }}
                                         title="Намалювати туман (клік+тягни)"
                                     >🌫 Fog</button>
                                     {fogMode && fogZones.length > 0 && (
@@ -2192,7 +2441,7 @@ const GameTable = () => {
 
                                     <button
                                         style={{ ...toolBtnStyle, color: wallMode ? '#ff6b35' : '#ccc', borderColor: wallMode ? '#ff6b35' : '#3a2e1e', backgroundColor: wallMode ? '#1a0a00' : 'transparent', fontWeight: wallMode ? '600' : 'normal' }}
-                                        onClick={() => { setWallMode(p => !p); setFogMode(false); }}
+                                        onClick={() => { setWallMode(p => !p); setFogMode(false); setPencilMode(false); }}
                                         title="ЛКМ — точка · ПКМ — завершити · Esc — скасувати · Backspace — відмінити"
                                     >🧱 Walls</button>
                                     {wallMode && wallPts.length > 0 && (
@@ -2206,6 +2455,42 @@ const GameTable = () => {
                                             onClick={handleClearWalls}
                                             title="Очистити всі стіни"
                                         >✕ Walls</button>
+                                    )}
+
+                                    <div style={{ position: 'relative' }}>
+                                        <button
+                                            style={{ ...toolBtnStyle, color: pencilMode ? '#ffc400' : '#ccc', borderColor: pencilMode ? '#ffc400' : '#3a2e1e', backgroundColor: pencilMode ? '#2a1700' : 'transparent', fontWeight: pencilMode ? '600' : 'normal' }}
+                                            onClick={() => { setPencilMode(p => !p); setFogMode(false); setWallMode(false); setShowPencilPanel(false); }}
+                                            title="Малювати на карті (клік і тягни)"
+                                        >✏️ Pencil</button>
+                                        {showPencilPanel && (
+                                            <PencilSettings
+                                                color={pencilColor} width={pencilWidth}
+                                                onColorChange={setPencilColor} onWidthChange={setPencilWidth}
+                                                onClose={() => setShowPencilPanel(false)}
+                                            />
+                                        )}
+                                    </div>
+                                    {pencilMode && !eraserMode && (
+                                        <button
+                                            style={{ ...toolBtnStyle }}
+                                            onClick={() => setShowPencilPanel(p => !p)}
+                                            title="Колір і товщина"
+                                        >🎨</button>
+                                    )}
+                                    {pencilMode && (
+                                        <button
+                                            style={{ ...toolBtnStyle, color: eraserMode ? '#ff6b35' : '#ccc', borderColor: eraserMode ? '#ff6b35' : '#3a2e1e', backgroundColor: eraserMode ? '#1a0a00' : 'transparent' }}
+                                            onClick={() => setEraserMode(p => !p)}
+                                            title="Ластик — клік по мазку видаляє його"
+                                        >🧽 Erase</button>
+                                    )}
+                                    {pencilMode && drawings.length > 0 && (
+                                        <button
+                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#c0392b', fontSize: '11px' }}
+                                            onClick={handleClearDrawings}
+                                            title="Очистити всі малюнки"
+                                        >✕ Pencil</button>
                                     )}
 
                                     {/* Calendar button */}
@@ -2446,6 +2731,47 @@ const GameTable = () => {
                         </>)}
                     </div>
 
+                    {/* Token templates — DM only */}
+                    {isMaster && (
+                        <div style={playersSectionStyle}>
+                            <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: templatesOpen ? '10px' : 0 }} onClick={() => setTemplatesOpen(p => !p)}>
+                                <span>🪪 Мої токени</span>
+                                <span style={{ fontSize: 9, opacity: 0.5 }}>{templatesOpen ? '▲' : '▼'}</span>
+                            </div>
+                            {templatesOpen && (<>
+                            <button style={{ ...addSceneBtnStyle, marginBottom: 8 }} onClick={() => { setEditingTemplate(null); setShowTemplateModal(true); }}>
+                                + Створити токен
+                            </button>
+                            {tokenTemplates.length === 0 && (
+                                <p style={{ color: '#555', fontSize: '11px', textAlign: 'center' }}>Ще немає шаблонів</p>
+                            )}
+                            {tokenTemplates.map((t) => (
+                                <div
+                                    key={t.id} draggable
+                                    onDragStart={(e) => e.dataTransfer.setData('application/x-token-template-id', String(t.id))}
+                                    style={{ ...playerCardStyle, cursor: 'grab' }}
+                                    title="Перетягни на карту"
+                                >
+                                    <div style={{ ...playerAvatarStyle, border: `2px solid ${t.border_color}` }}>
+                                        {t.avatar
+                                            ? <img src={t.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            : <span style={{ fontSize: '14px' }}>🪪</span>}
+                                    </div>
+                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div style={{ fontSize: '11px', color: '#ffc400', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</div>
+                                        <div style={{ fontSize: '9px', color: '#666' }}>HP {t.hp_max} · КБ {t.ac}</div>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '3px' }}>
+                                        <button onClick={() => spawnTokenFromTemplate(t)} title="Додати на карту" style={genTokenBtnStyle}>⬡</button>
+                                        <button onClick={() => { setEditingTemplate(t); setShowTemplateModal(true); }} title="Редагувати" style={genTokenBtnStyle}>✎</button>
+                                        <button onClick={() => handleDeleteTemplate(t)} title="Видалити шаблон" style={{ ...genTokenBtnStyle, color: '#f44336', borderColor: '#7a2020' }}>✕</button>
+                                    </div>
+                                </div>
+                            ))}
+                            </>)}
+                        </div>
+                    )}
+
                     {/* Initiative tracker — DM only */}
                     {isMaster && (
                         <div style={initiativeSectionStyle}>
@@ -2585,6 +2911,15 @@ const GameTable = () => {
         </div>
         {/* Hidden YouTube player — renders after session loads */}
         <div ref={ytDivRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', overflow: 'hidden', bottom: 0, left: 0 }} />
+
+        {/* Token template creation/edit modal */}
+        {showTemplateModal && (
+            <TokenTemplateModal
+                initialTemplate={editingTemplate}
+                onSave={handleSaveTemplate}
+                onClose={() => { setShowTemplateModal(false); setEditingTemplate(null); }}
+            />
+        )}
 
         {/* Context menu */}
         {contextMenu && isMaster && (

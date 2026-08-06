@@ -1,10 +1,23 @@
 from rest_framework import serializers
-from .models import GameSession, Scene, SessionPlayer
+from .models import GameSession, Scene, SessionPlayer, TokenTemplate
 
 class SceneSerializer(serializers.ModelSerializer):
     class Meta:
         model  = Scene
         fields = ['id', 'name', 'tokens', 'map_image', 'order', 'is_visible']
+
+
+class TokenTemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model  = TokenTemplate
+        fields = [
+            'id', 'name', 'avatar', 'border_color',
+            'str', 'dex', 'con', 'int', 'wis', 'chr',
+            'str_save', 'dex_save', 'con_save', 'int_save', 'wis_save', 'chr_save',
+            'ac', 'speed', 'prof', 'hp_max',
+            'attacks', 'notes', 'created_at',
+        ]
+        read_only_fields = ['id', 'created_at']
 
 class SessionPlayerSerializer(serializers.ModelSerializer):
     user_id          = serializers.IntegerField(source='user.id', read_only=True)

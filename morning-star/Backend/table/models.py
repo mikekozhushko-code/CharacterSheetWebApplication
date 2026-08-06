@@ -47,12 +47,50 @@ class Scene(models.Model):
     grid_color   = models.CharField(max_length=30, default='rgba(255,255,255,0.15)')
     fog_zones    = models.JSONField(default=list)
     walls        = models.JSONField(default=list)
+    drawings     = models.JSONField(default=list)
 
     class Meta:
         ordering = ['order']
 
     def __str__(self):
         return f"{self.session.name} — {self.name}"
+
+
+class TokenTemplate(models.Model):
+    session      = models.ForeignKey(GameSession, on_delete=models.CASCADE, related_name='token_templates')
+    name         = models.CharField(max_length=100, default='Токен')
+    avatar       = models.ImageField(upload_to='token_templates/', blank=True, null=True)
+    border_color = models.CharField(max_length=30, default='#ffc400')
+
+    # Ability scores
+    str = models.IntegerField(default=10)
+    dex = models.IntegerField(default=10)
+    con = models.IntegerField(default=10)
+    int = models.IntegerField(default=10)
+    wis = models.IntegerField(default=10)
+    chr = models.IntegerField(default=10)
+
+    # Saving throw bonuses
+    str_save = models.IntegerField(default=0)
+    dex_save = models.IntegerField(default=0)
+    con_save = models.IntegerField(default=0)
+    int_save = models.IntegerField(default=0)
+    wis_save = models.IntegerField(default=0)
+    chr_save = models.IntegerField(default=0)
+
+    # Battle stats
+    ac     = models.IntegerField(default=10)
+    speed  = models.IntegerField(default=30)
+    prof   = models.IntegerField(default=2)
+    hp_max = models.PositiveIntegerField(default=10)
+
+    attacks = models.JSONField(default=list, blank=True)
+    notes   = models.TextField(blank=True, default='')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.name} [{self.session.code}]"
 
 
 class SessionPlayer(models.Model):

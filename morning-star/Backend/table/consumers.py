@@ -79,6 +79,8 @@ class TableConsumer(AsyncWebsocketConsumer):
             'update_fog':    self.handle_update_fog,
             # ── Стіни ──
             'update_walls':  self.handle_update_walls,
+            # ── Малюнки (олівець) ──
+            'update_drawings': self.handle_update_drawings,
             # ── Ініціатива ──
             'update_initiative': self.handle_update_initiative,
             # ── Музика ──
@@ -158,10 +160,15 @@ class TableConsumer(AsyncWebsocketConsumer):
 
     async def handle_roll_dice(self, payload):
         payload['user'] = await self.get_display_name()
-        await self.channel_layer.group_send(self.room_group, {
-            'type':    'broadcast',
-            'message': {'type': 'roll_dice', 'payload': payload}
-        })
+        message = {'type': 'roll_dice', 'payload': payload}
+        if await self.is_master():
+            # DM rolls are private by default — only the DM sees them.
+            await self.send(text_data=json.dumps(message))
+        else:
+            await self.channel_layer.group_send(self.room_group, {
+                'type':    'broadcast',
+                'message': message,
+            })
 
     @database_sync_to_async
     def get_display_name(self):
@@ -206,7 +213,7 @@ class TableConsumer(AsyncWebsocketConsumer):
         result = await self.set_active_scene(scene_id)
         if result is None:
             return
-        tokens, fog_zones, walls, grid = result
+        tokens, fog_zones, walls, drawings, grid = result
 
         await self.channel_layer.group_send(self.room_group, {
             'type':    'broadcast',
@@ -216,6 +223,7 @@ class TableConsumer(AsyncWebsocketConsumer):
                 'tokens':     tokens,
                 'fog_zones':  fog_zones,
                 'walls':      walls,
+                'drawings':   drawings,
                 'grid':       grid,
             }}
         })
@@ -290,6 +298,17 @@ class TableConsumer(AsyncWebsocketConsumer):
             'message': {'type': 'update_walls', 'payload': payload}
         })
 
+    async def handle_update_drawings(self, payload):
+        if not await self.is_master():
+            return
+        scene_id = payload.get('scene_id')
+        drawings = payload.get('drawings', [])
+        await self.save_drawings(scene_id, drawings)
+        await self.channel_layer.group_send(self.room_group, {
+            'type':    'broadcast',
+            'message': {'type': 'update_drawings', 'payload': payload}
+        })
+
     async def handle_update_initiative(self, payload):
         if not await self.is_master():
             return
@@ -338,6 +357,11 @@ class TableConsumer(AsyncWebsocketConsumer):
     def save_walls(self, scene_id, walls):
         if scene_id is not None:
             Scene.objects.filter(id=scene_id, session__code=self.session_code).update(walls=walls)
+
+    @database_sync_to_async
+    def save_drawings(self, scene_id, drawings):
+        if scene_id is not None:
+            Scene.objects.filter(id=scene_id, session__code=self.session_code).update(drawings=drawings)
 
     @database_sync_to_async
     def save_grid(self, scene_id, grid):
@@ -412,6 +436,7 @@ class TableConsumer(AsyncWebsocketConsumer):
                 'players':         players,
                 'fog_zones':       list(active.fog_zones) if active else [],
                 'walls':           _normalize_walls(list(active.walls)) if active else [],
+                'drawings':        list(active.drawings) if active else [],
                 'initiative':      session.initiative_data or {},
                 'music':           session.music_data or {},
                 'calendar':        session.calendar_data or {},
@@ -464,7 +489,7 @@ class TableConsumer(AsyncWebsocketConsumer):
             return None
         GameSession.objects.filter(code=self.session_code).update(active_scene_id=scene_id)
         Scene.objects.filter(id=scene_id).update(is_visible=False)
-        return scene.tokens, list(scene.fog_zones), _normalize_walls(list(scene.walls)), {
+        return scene.tokens, list(scene.fog_zones), _normalize_walls(list(scene.walls)), list(scene.drawings), {
             'enabled': scene.grid_enabled,
             'snap':    scene.grid_snap,
             'size':    scene.grid_size,

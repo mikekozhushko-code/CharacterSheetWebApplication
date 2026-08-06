@@ -1,16 +1,17 @@
 import os
 import uuid
+import json
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import MultiPartParser, FormParser
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.shortcuts import get_object_or_404
 from django.conf import settings
-from .models import GameSession, Scene, SessionPlayer
-from .serializers import GameSessionSerializer, SceneSerializer, SessionPlayerSerializer
+from .models import GameSession, Scene, SessionPlayer, TokenTemplate
+from .serializers import GameSessionSerializer, SceneSerializer, SessionPlayerSerializer, TokenTemplateSerializer
 
 class CreateSessionView(generics.CreateAPIView):
     serializer_class   = GameSessionSerializer
@@ -248,3 +249,61 @@ class MySessionsView(APIView):
             return Response(status=status.HTTP_204_NO_CONTENT)
         except GameSession.DoesNotExist:
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+
+
+def _parse_template_data(request):
+    """Multipart form data can't carry a real JSON array — the 'attacks' field
+    arrives as a JSON-encoded string and needs decoding before it reaches the
+    serializer's JSONField, or it gets stored as a double-encoded string."""
+    data = request.data.copy()
+    if isinstance(data.get('attacks'), str):
+        try:
+            data['attacks'] = json.loads(data['attacks'])
+        except (TypeError, ValueError):
+            data['attacks'] = []
+    return data
+
+
+class TokenTemplateListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes     = [MultiPartParser, FormParser]
+
+    def get(self, request, code):
+        session = get_object_or_404(GameSession, code=code)
+        if session.master != request.user:
+            return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
+        templates = session.token_templates.all().order_by('-created_at')
+        return Response(TokenTemplateSerializer(templates, many=True, context={'request': request}).data)
+
+    def post(self, request, code):
+        session = get_object_or_404(GameSession, code=code)
+        if session.master != request.user:
+            return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
+        serializer = TokenTemplateSerializer(data=_parse_template_data(request), context={'request': request})
+        if serializer.is_valid():
+            serializer.save(session=session)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class TokenTemplateDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes     = [MultiPartParser, FormParser]
+
+    def patch(self, request, code, template_id):
+        session = get_object_or_404(GameSession, code=code)
+        if session.master != request.user:
+            return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
+        template = get_object_or_404(TokenTemplate, id=template_id, session=session)
+        serializer = TokenTemplateSerializer(template, data=_parse_template_data(request), partial=True, context={'request': request})
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, code, template_id):
+        session = get_object_or_404(GameSession, code=code)
+        if session.master != request.user:
+            return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
+        TokenTemplate.objects.filter(id=template_id, session=session).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
