@@ -15,6 +15,17 @@ function extractVideoId(url) {
     return m ? m[1] : null;
 }
 
+// Token/map image src is persisted in Scene.tokens JSON, so old records can still
+// carry an absolute URL baked with a host that's no longer valid (server IP/domain
+// changed since upload, e.g. after restoring a backup onto a different host). Media
+// is always same-origin (nginx serves /media/ directly), so re-deriving a
+// same-origin-relative path here self-heals both old and new records.
+function resolveMediaSrc(src) {
+    if (!src) return src;
+    const idx = src.indexOf('/media/');
+    return idx === -1 ? src : src.slice(idx);
+}
+
 async function fetchYouTubeTitle(videoId) {
     try {
         const res  = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${videoId}&format=json`);
@@ -2191,7 +2202,7 @@ const GameTable = () => {
                                             borderRadius: '4px', overflow: 'hidden',
                                             opacity: obj.hidden ? 0.35 : 1,
                                         }}>
-                                            {obj.src && <img src={obj.src} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
+                                            {obj.src && <img src={resolveMediaSrc(obj.src)} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
                                             {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
                                         </div>
                                     ))}
@@ -2230,7 +2241,7 @@ const GameTable = () => {
                                                     boxShadow: isActiveTurn ? '0 0 10px 3px rgba(0,229,255,0.55)' : undefined,
                                                 }}>
                                                     {obj.type === 'token' && obj.src && (
-                                                        <img src={obj.src} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />
+                                                        <img src={resolveMediaSrc(obj.src)} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />
                                                     )}
                                                     {obj.type === 'token' && !obj.src && <div style={tokenLabelStyle}>{obj.label}</div>}
                                                 </div>

@@ -116,7 +116,10 @@ class TableImageUploadView(APIView):
         ext  = os.path.splitext(file.name)[1].lower()
         name = f'{uuid.uuid4().hex}{ext}'
         path = default_storage.save(f'table_images/{name}', ContentFile(file.read()))
-        url  = request.build_absolute_uri(settings.MEDIA_URL + path)
+        # Relative, not absolute_uri: an absolute URL bakes in today's host, which
+        # goes stale forever if the domain/IP ever changes (e.g. after a backup
+        # restored onto a different host) since this gets frozen into Scene.tokens JSON.
+        url  = settings.MEDIA_URL + path
         return Response({'url': url}, status=status.HTTP_201_CREATED)
 
 
