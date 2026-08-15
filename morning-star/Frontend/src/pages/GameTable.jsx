@@ -9,6 +9,7 @@ import TokenTemplateModal from '../components/TokenTemplateModal.jsx';
 const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
 const rollDice      = (sides) => Math.floor(Math.random() * sides) + 1;
 const rollMultiple  = (count, sides) => Array.from({ length: count }, () => rollDice(sides));
+const TOKEN_STAT_KEYS = [['str', 'СИЛ'], ['dex', 'СПР'], ['con', 'ТІЛ'], ['int', 'ІНТ'], ['wis', 'МУД'], ['chr', 'ХАР']];
 
 function extractVideoId(url) {
     const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -611,6 +612,8 @@ const GameTable = () => {
     const [templatesOpen,     setTemplatesOpen]     = useState(true);
     const [showTemplateModal, setShowTemplateModal] = useState(false);
     const [editingTemplate,   setEditingTemplate]   = useState(null);
+    const [tokenStatsOpen,    setTokenStatsOpen]    = useState(false);
+    const [rightPanelTab,     setRightPanelTab]     = useState('combat');
 
     const [fogZones,      setFogZones]      = useState([]);
     const [fogMode,       setFogMode]       = useState(false);
@@ -1864,6 +1867,21 @@ const GameTable = () => {
         });
     };
 
+    const handleTokenAttacksChange = (id, updater) => {
+        setObjects(prev => {
+            const u = prev.map(o => o.id === id ? { ...o, attacks: updater(o.attacks || []) } : o);
+            objectsRef.current = u;
+            clearTimeout(fieldChangeDebounceRef.current);
+            fieldChangeDebounceRef.current = setTimeout(() => {
+                wsSend('add_image', { scene_id: activeSceneIdRef.current, tokens: objectsRef.current });
+            }, 400);
+            return u;
+        });
+    };
+    const addTokenAttack    = (id) => handleTokenAttacksChange(id, (atks) => [...atks, { id: Date.now(), name: 'Атака', bonus: '+0', damage: '1d6' }]);
+    const updateTokenAttack = (id, attackId, field, value) => handleTokenAttacksChange(id, (atks) => atks.map(a => a.id === attackId ? { ...a, [field]: value } : a));
+    const removeTokenAttack = (id, attackId) => handleTokenAttacksChange(id, (atks) => atks.filter(a => a.id !== attackId));
+
     const handleGenerateToken = (player) => {
         const snapped = snapToGrid(200, 200);
         const newToken = {
@@ -2562,17 +2580,73 @@ const GameTable = () => {
                                         <div style={{ width: `${hpPct * 100}%`, height: '100%', backgroundColor: hpColor, transition: 'width 0.3s' }} />
                                     </div>
                                 )}
-                                <div style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>Нотатки</div>
+
+                                <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 4px' }} onClick={() => setTokenStatsOpen(p => !p)}>
+                                    <span>📜 Характеристики</span>
+                                    <span style={{ fontSize: 9, opacity: 0.5 }}>{tokenStatsOpen ? '▲' : '▼'}</span>
+                                </div>
+                                {tokenStatsOpen && (<>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 4, marginBottom: 8 }}>
+                                        {TOKEN_STAT_KEYS.map(([key, label]) => (
+                                            <div key={key} style={{ textAlign: 'center' }}>
+                                                <div style={{ fontSize: 9, color: '#888', marginBottom: 2 }}>{label}</div>
+                                                <input type="number" value={obj[key] ?? ''} placeholder="10"
+                                                    onChange={e => handleTokenFieldChange(obj.id, key, e.target.value)}
+                                                    style={{ ...tokenInfoInputStyle, textAlign: 'center', padding: '3px 2px' }} />
+                                                <input type="number" value={obj[`${key}_save`] ?? ''} placeholder="0"
+                                                    onChange={e => handleTokenFieldChange(obj.id, `${key}_save`, e.target.value)}
+                                                    title="Бонус рятівного кидка"
+                                                    style={{ ...tokenInfoInputStyle, textAlign: 'center', padding: '2px 2px', marginTop: 3, fontSize: 10, color: '#999' }} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, marginBottom: 8 }}>
+                                        {[['ac', 'КБ'], ['speed', 'Швидкість'], ['prof', 'Майстерність']].map(([key, label]) => (
+                                            <div key={key} style={{ textAlign: 'center' }}>
+                                                <div style={{ fontSize: 9, color: '#888', marginBottom: 2 }}>{label}</div>
+                                                <input type="number" value={obj[key] ?? ''} placeholder="–"
+                                                    onChange={e => handleTokenFieldChange(obj.id, key, e.target.value)}
+                                                    style={{ ...tokenInfoInputStyle, textAlign: 'center' }} />
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                        <span style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' }}>Атаки</span>
+                                        <button style={{ background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#ccc', fontSize: 10, padding: '2px 7px', cursor: 'pointer' }} onClick={() => addTokenAttack(obj.id)}>+ Додати</button>
+                                    </div>
+                                    {(obj.attacks || []).map(a => (
+                                        <div key={a.id} style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
+                                            <input value={a.name} onChange={e => updateTokenAttack(obj.id, a.id, 'name', e.target.value)} placeholder="Назва" style={{ ...tokenInfoInputStyle, flex: 2 }} />
+                                            <input value={a.bonus} onChange={e => updateTokenAttack(obj.id, a.id, 'bonus', e.target.value)} placeholder="+0" style={{ ...tokenInfoInputStyle, flex: 1 }} />
+                                            <input value={a.damage} onChange={e => updateTokenAttack(obj.id, a.id, 'damage', e.target.value)} placeholder="1d6" style={{ ...tokenInfoInputStyle, flex: 1 }} />
+                                            <button style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontSize: 13 }} onClick={() => removeTokenAttack(obj.id, a.id)}>✕</button>
+                                        </div>
+                                    ))}
+                                </>)}
+
+                                <div style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', margin: '8px 0 4px' }}>Нотатки</div>
                                 <textarea
                                     value={obj.notes ?? ''}
                                     onChange={e => handleTokenFieldChange(obj.id, 'notes', e.target.value)}
-                                    placeholder="AC, атака, пасивне сприйняття..."
+                                    placeholder="Пасивне сприйняття, риси..."
                                     style={{ width: '100%', height: 68, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 11, padding: '5px 7px', outline: 'none' }}
                                 />
                             </div>
                         );
                     })()}
 
+                    <div style={tabBarStyle}>
+                        {[['combat', '⚔ Бій'], ['table', '🪑 Стіл'], ['media', '🎵 Медіа']].map(([key, label]) => (
+                            <button
+                                key={key}
+                                onClick={() => setRightPanelTab(key)}
+                                style={rightPanelTab === key ? tabBtnActiveStyle : tabBtnStyle}
+                            >{label}</button>
+                        ))}
+                    </div>
+
+                    {rightPanelTab === 'combat' && (<>
                     <div style={diceSectionStyle}>
                         <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: diceOpen ? '10px' : 0 }} onClick={() => setDiceOpen(p => !p)}>
                             <span>🎲 Dice Roller</span>
@@ -2605,7 +2679,10 @@ const GameTable = () => {
                         </>)}
                     </div>
 
+                    </>)}
+
                     {/* Music Player */}
+                    {rightPanelTab === 'media' && (
                     <div style={musicSectionStyle}>
                         <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: musicOpen ? '10px' : 0 }} onClick={() => setMusicOpen(p => !p)}>
                             <span>🎵 Музика</span>
@@ -2670,8 +2747,10 @@ const GameTable = () => {
                         </div>
                         </>)}
                     </div>
+                    )}
 
                     {/* Players section */}
+                    {rightPanelTab === 'table' && (
                     <div style={playersSectionStyle}>
                         <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: playersOpen ? '10px' : 0 }} onClick={() => setPlayersOpen(p => !p)}>
                             <span>👥 Гравці</span>
@@ -2741,9 +2820,10 @@ const GameTable = () => {
                         })}
                         </>)}
                     </div>
+                    )}
 
                     {/* Token templates — DM only */}
-                    {isMaster && (
+                    {isMaster && rightPanelTab === 'table' && (
                         <div style={playersSectionStyle}>
                             <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: templatesOpen ? '10px' : 0 }} onClick={() => setTemplatesOpen(p => !p)}>
                                 <span>🪪 Мої токени</span>
@@ -2784,7 +2864,7 @@ const GameTable = () => {
                     )}
 
                     {/* Initiative tracker — DM only */}
-                    {isMaster && (
+                    {isMaster && rightPanelTab === 'combat' && (
                         <div style={initiativeSectionStyle}>
                             <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: initiativeOpen ? 8 : 0 }} onClick={() => setInitiativeOpen(p => !p)}>
                                 <span>⚔ Ініціатива{initiativeList.length > 0 ? ` · R${initiativeRound}` : ''}</span>
@@ -2886,6 +2966,7 @@ const GameTable = () => {
                         </div>
                     )}
 
+                    {rightPanelTab === 'combat' && (
                     <div style={logSectionStyle}>
                         <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 }} onClick={() => setLogOpen(p => !p)}>
                             <span>📜 Roll Log</span>
@@ -2909,6 +2990,7 @@ const GameTable = () => {
                         </div>
                         )}
                     </div>
+                    )}
                 </div>}
 
                 {/* Right panel toggle */}
@@ -3038,7 +3120,7 @@ const toolbarStyle       = { display: 'flex', gap: '6px', padding: '8px 14px', b
 const rightPanelStyle    = { width: '258px', display: 'flex', flexDirection: 'column', borderLeft: '1px solid #3a2515', backgroundColor: '#141210', flexShrink: 0, overflowY: 'auto' };
 const diceSectionStyle   = { padding: '14px 12px', borderBottom: '1px solid #2a2015' };
 const logSectionStyle    = { padding: '12px', display: 'flex', flexDirection: 'column', minHeight: 160 };
-const logListStyle       = { overflowY: 'auto', maxHeight: 200, display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px' };
+const logListStyle       = { overflowY: 'auto', maxHeight: 460, display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px' };
 const panelLabelStyle    = { color: '#c8a030', fontSize: '10px', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '10px', paddingBottom: '6px', borderBottom: '1px solid #2a2015', fontWeight: '700' };
 const logEntryStyle      = { display: 'flex', flexDirection: 'column', gap: '2px', padding: '7px 10px', backgroundColor: '#0d0d0d', borderRadius: '6px', fontSize: '12px', border: '1px solid #1e1a12' };
 const diceBtnStyle       = { backgroundColor: '#0f0d0a', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '9px 4px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', textAlign: 'center', letterSpacing: '0.3px' };
@@ -3050,6 +3132,9 @@ const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', b
 const musicSectionStyle    = { padding: '12px', borderBottom: '1px solid #2a2015' };
 const playersSectionStyle  = { padding: '12px', borderBottom: '1px solid #2a2015', display: 'flex', flexDirection: 'column', gap: '6px' };
 const initiativeSectionStyle = { padding: '12px', borderBottom: '1px solid #2a2015' };
+const tabBarStyle    = { display: 'flex', borderBottom: '1px solid #3a2515', flexShrink: 0 };
+const tabBtnStyle    = { flex: 1, background: 'transparent', border: 'none', borderBottom: '2px solid transparent', color: '#888', fontSize: 11, fontWeight: 600, padding: '10px 4px', cursor: 'pointer', transition: 'color 0.15s, border-color 0.15s' };
+const tabBtnActiveStyle = { ...tabBtnStyle, color: '#ffc400', borderBottom: '2px solid #ffc400' };
 const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#999', cursor: 'pointer', fontSize: 11, padding: '3px 7px', lineHeight: 1.4, transition: 'all 0.1s' };
 const initInputStyle     = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 11, padding: '3px 7px', width: '100%', outline: 'none', boxSizing: 'border-box' };
 const tokenInfoInputStyle = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '4px 6px', outline: 'none', width: '100%', boxSizing: 'border-box' };

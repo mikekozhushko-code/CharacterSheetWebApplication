@@ -459,6 +459,60 @@
     margin-bottom: 6px;
 }
 
+/* Leveling Up tab */
+.guide-leveling section {
+    margin-bottom: 28px;
+}
+
+.guide-leveling-class-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0;
+}
+
+.guide-leveling-class-btn {
+    background: #120c08;
+    border: 1px solid #3a2e1e;
+    border-radius: 6px;
+    color: #ccc;
+    font-size: 12px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.guide-leveling-class-btn:hover {
+    border-color: #5e3a03;
+}
+
+.guide-leveling-class-btn.active {
+    border-color: #ffc400;
+    color: #ffc400;
+    background: rgba(255, 196, 0, 0.08);
+}
+
+.guide-leveling-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.guide-leveling-row {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #241c12;
+}
+
+.guide-leveling-lvl {
+    color: #ffc400;
+    font-weight: 700;
+    font-size: 12px;
+    padding-top: 2px;
+}
+
 /* Worked example step */
 .guide-example {
     background: #120c08;

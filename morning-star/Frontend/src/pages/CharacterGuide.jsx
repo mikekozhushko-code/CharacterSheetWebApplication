@@ -63,6 +63,9 @@ const CharacterGuide = () => {
                     <button className={`guide-tab ${tab === 'reference' ? 'active' : ''}`} onClick={() => setTab('reference')}>
                         📚 {uk ? 'Довідник' : 'Reference'}
                     </button>
+                    <button className={`guide-tab ${tab === 'leveling' ? 'active' : ''}`} onClick={() => setTab('leveling')}>
+                        📈 {uk ? 'Прокачка' : 'Leveling Up'}
+                    </button>
                 </div>
 
                 {tab === 'wizard' && (
@@ -259,6 +262,8 @@ const CharacterGuide = () => {
                         </div>
                     </div>
                 )}
+
+                {tab === 'leveling' && <LevelingTab uk={uk} classes={classes} glossary={glossary} />}
             </main>
 
             <Footer />
@@ -637,5 +642,91 @@ const WorkedExampleStep = ({ uk }) => (
         </p>
     </section>
 );
+
+// ─── Leveling Up tab (levels 1-20) ─────────────────────────────────────────
+
+const LevelingTab = ({ uk, classes, glossary }) => {
+    const [selectedClassId, setSelectedClassId] = useState(classes[0].id);
+    const cls = classes.find(c => c.id === selectedClassId) || classes[0];
+    const sortedFeatures = [...cls.features].sort((a, b) => a.level - b.level);
+
+    return (
+        <div className="guide-step-content guide-leveling">
+            <section>
+                <h2>📈 {uk ? 'Прокачка: рівні 1–20' : 'Leveling Up: Levels 1–20'}</h2>
+                <p>{uk
+                    ? 'Персонаж отримує новий рівень, коли майстер вирішує, що ви заробили достатньо — за очками досвіду (XP) або через «віхи» (milestone leveling). На кожному новому рівні ви завжди отримуєте більше очок здоров’я (кидок кубика здоров’я вашого класу, або фіксоване середнє значення округлене вгору, + модифікатор Статури), а на певних рівнях — вищий бонус майстерності (+2 на 1 рівні, +3 з 5-го, +4 з 9-го, +5 з 13-го, +6 з 17-го).'
+                    : "Your character levels up when the DM decides you've earned it — either through XP or milestone leveling. Every new level you always gain more hit points (roll your class's hit die, or take the fixed average rounded up, plus your Constitution modifier), and at certain levels a higher proficiency bonus (+2 at level 1, +3 from 5th, +4 from 9th, +5 from 13th, +6 from 17th)."}</p>
+            </section>
+
+            <section>
+                <h3>{uk ? 'Коли обирається підклас' : 'When you pick a subclass'}</h3>
+                <p>{uk
+                    ? 'Підклас (архетип, шкільна традиція, бойовий стиль тощо) визначає другу половину унікальних властивостей вашого класу. У більшості класів він обирається на 3 рівні, але Клірик, Чаклун і Чародій обирають його вже на 1 рівні, а Друїд і Чарівник — на 2. Повний перелік властивостей кожного підкласу на всіх його рівнях дивись у вкладці «Довідник»:'
+                    : 'Your subclass (archetype, tradition, path, etc.) determines the second half of your class’s unique features. Most classes choose it at 3rd level, but Cleric, Sorcerer, and Warlock choose it at 1st level, while Druid and Wizard choose it at 2nd. See the full list of each subclass’s features at every level in the "Reference" tab:'}</p>
+                <table className="guide-table">
+                    <thead>
+                        <tr>
+                            <th>{uk ? 'Клас' : 'Class'}</th>
+                            <th>{uk ? 'Підклас обирається на рівні' : 'Subclass chosen at level'}</th>
+                            <th>{uk ? 'Назва вибору' : 'Choice name'}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {classes.map(c => (
+                            <tr key={c.id}>
+                                <td>{c.emoji} {c.name}</td>
+                                <td>{c.subclassLevel}{c.subclassLevel < 3 ? ` (${uk ? 'вже обрано на цей момент' : 'already chosen by now'})` : ''}</td>
+                                <td>{c.subclassName}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </section>
+
+            <section>
+                <h3>{uk ? 'Підвищення характеристик або Черта' : 'Ability Score Improvement or a Feat'}</h3>
+                <p>{uk
+                    ? 'На кількох рівнях (найчастіше 4, 8, 12, 16 і 19 — Воїн отримує додаткові на 6 і 14, Розбійник на 10) ви отримуєте Підвищення характеристик. Обирається один з двох варіантів — і саме це відображено як «Підвищення характеристик» у таблиці нижче для кожного класу:'
+                    : 'At several levels (typically 4th, 8th, 12th, 16th, and 19th — Fighters get extras at 6th and 14th, Rogues at 10th) you gain an Ability Score Improvement. Pick one of two options — this is what "Ability Score Improvement" refers to in the per-class table below:'}</p>
+                <ul className="guide-checklist">
+                    <li>{uk ? '+2 до однієї характеристики (максимум 20), або +1 до двох різних характеристик (кожна не вище 20).' : '+2 to one ability score (max 20), or +1 to two different ability scores (each capped at 20).'}</li>
+                    <li>{uk
+                        ? 'Якщо ваш стіл використовує опціональне правило Черт (Feats) — можна замість цього взяти одну черту: особливу здібність, зазвичай сильнішу за просте число, хоча не всі черти дають бонус до характеристики.'
+                        : "If your table uses the optional Feats rule, you can take a feat instead: a special ability that's usually stronger than a flat number, though not every feat grants an ability score bonus."}</li>
+                </ul>
+                <p className="guide-tip">
+                    💡 {uk
+                        ? 'Черти — не базове правило, а офіційна варіація з Книги Гравця. Уточніть у майстра на самому початку, чи дозволені вони у вашій грі.'
+                        : "Feats aren't a core rule — they're an official variant from the Player's Handbook. Check with your DM early on whether they're allowed in your game."}
+                </p>
+            </section>
+
+            <section>
+                <h3>{uk ? 'Повна прогресія класу' : 'Full class progression'}</h3>
+                <p>{uk
+                    ? 'Обери клас, щоб побачити всі його базові властивості з 1 по 20 рівень (без підкласу — той дивись окремо у «Довіднику»):'
+                    : "Pick a class to see all of its base features from level 1 to 20 (subclass features aren't included here — see those separately in the \"Reference\" tab):"}</p>
+                <div className="guide-leveling-class-picker">
+                    {classes.map(c => (
+                        <button
+                            key={c.id}
+                            className={`guide-leveling-class-btn ${selectedClassId === c.id ? 'active' : ''}`}
+                            onClick={() => setSelectedClassId(c.id)}
+                        >{c.emoji} {c.name}</button>
+                    ))}
+                </div>
+                <div className="guide-leveling-timeline">
+                    {sortedFeatures.map((f, i) => (
+                        <div key={i} className="guide-leveling-row">
+                            <div className="guide-leveling-lvl">{uk ? 'Рів.' : 'Lvl'} {f.level}</div>
+                            <div className="guide-leveling-feat"><FeatureLine f={f} uk={uk} glossary={glossary} /></div>
+                        </div>
+                    ))}
+                </div>
+            </section>
+        </div>
+    );
+};
 
 export default CharacterGuide;

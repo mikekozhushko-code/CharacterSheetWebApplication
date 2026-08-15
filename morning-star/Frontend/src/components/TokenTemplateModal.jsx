@@ -173,7 +173,7 @@ const TokenTemplateModal = ({ initialTemplate, onSave, onClose }) => {
 
                         {/* Ability scores */}
                         <div style={sectionLabelStyle}>Характеристики</div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6, marginBottom: 12 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 6, marginBottom: 12 }}>
                             {STAT_KEYS.map(([key, label]) => (
                                 <div key={key} style={{ textAlign: 'center' }}>
                                     <div style={{ fontSize: 10, color: '#888', marginBottom: 2 }}>{label}</div>
@@ -190,7 +190,7 @@ const TokenTemplateModal = ({ initialTemplate, onSave, onClose }) => {
 
                         {/* Battle stats */}
                         <div style={sectionLabelStyle}>Бойові параметри</div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 12 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginBottom: 12 }}>
                             {[['ac', 'КБ'], ['speed', 'Швидкість'], ['prof', 'Майстерність'], ['hp_max', 'HP']].map(([key, label]) => (
                                 <div key={key} style={{ textAlign: 'center' }}>
                                     <div style={{ fontSize: 10, color: '#888', marginBottom: 2 }}>{label}</div>
@@ -253,6 +253,7 @@ const sectionLabelStyle = { color: '#c8a030', fontSize: 11, letterSpacing: 0.5, 
 const inputStyle = {
     background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4,
     color: '#e0d6c8', fontSize: 12, padding: '5px 7px', outline: 'none',
+    width: '100%', minWidth: 0, boxSizing: 'border-box',
 };
 const primaryBtnStyle = {
     background: '#835F0A', border: '1px solid #ffc400', borderRadius: 5,

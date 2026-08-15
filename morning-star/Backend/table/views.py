@@ -1,6 +1,5 @@
 import os
 import uuid
-import json
 from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -254,19 +253,6 @@ class MySessionsView(APIView):
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
 
 
-def _parse_template_data(request):
-    """Multipart form data can't carry a real JSON array — the 'attacks' field
-    arrives as a JSON-encoded string and needs decoding before it reaches the
-    serializer's JSONField, or it gets stored as a double-encoded string."""
-    data = request.data.copy()
-    if isinstance(data.get('attacks'), str):
-        try:
-            data['attacks'] = json.loads(data['attacks'])
-        except (TypeError, ValueError):
-            data['attacks'] = []
-    return data
-
-
 class TokenTemplateListCreateView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes     = [MultiPartParser, FormParser]
@@ -282,7 +268,7 @@ class TokenTemplateListCreateView(APIView):
         session = get_object_or_404(GameSession, code=code)
         if session.master != request.user:
             return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
-        serializer = TokenTemplateSerializer(data=_parse_template_data(request), context={'request': request})
+        serializer = TokenTemplateSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             serializer.save(session=session)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -298,7 +284,7 @@ class TokenTemplateDetailView(APIView):
         if session.master != request.user:
             return Response({'error': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
         template = get_object_or_404(TokenTemplate, id=template_id, session=session)
-        serializer = TokenTemplateSerializer(template, data=_parse_template_data(request), partial=True, context={'request': request})
+        serializer = TokenTemplateSerializer(template, data=request.data, partial=True, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
