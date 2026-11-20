@@ -1,3 +1,4 @@
+@import url('./theme.css');
 @import url('https://fonts.googleapis.com/css2?family=Jaini&display=swap');
 
 /* --- GLOBAL RESET --- */
@@ -16,27 +17,32 @@
 }
 html, body {
     width: 100%; min-height: 100vh;
-    background-color: #0b0909;
-    color: #e0e0e0;
+    background-color: var(--bg-deep);
+    color: var(--text-soft);
     font-family: "Jaini", system-ui;
     overflow-x: hidden;
 }
 
 .home-wrapper {
+    --header-h: 120px;               /* висота вашого Header (свічки + панель) */
+    position: relative;
     display: flex; flex-direction: column;
     width: 100%;
     min-height: 100vh;
+    background: var(--bg-deep);      /* власний фон, як у сторінки листа */
 }
 
 .hero-section {
     position: relative;
-    height: 100vh; 
+    min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
     text-align: center;
-    padding: 0 20px;
+    /* фото починається ПІД шапкою (шапка має z-index: 20), тому шва немає */
+    margin-top: calc(var(--header-h) * -1);
+    padding: calc(var(--header-h) + 60px) 20px 60px;
 }
 
 .hero-bg-layer {
@@ -52,7 +58,7 @@ html, body {
 .hero-overlay {
     position: absolute;
     top: 0; left: 0; width: 100%; height: 100%;
-    background: radial-gradient(circle at center, rgba(11, 9, 9, 0.4) 0%, #0b0909 90%);
+    background: radial-gradient(circle at center, rgba(26, 13, 3, 0.4) 0%, var(--bg-deep) 90%);
     z-index: 1;
 }
 
@@ -63,9 +69,22 @@ html, body {
     animation: fadeInUp 1.2s ease-out;
 }
 
+/* --- Бейдж над підзаголовком --- */
+.hero-badge {
+    display: inline-block;
+    margin-bottom: 20px;
+    padding: 4px 16px;
+    font-size: 16px;
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    background: rgba(26, 13, 3, 0.6);
+    border: 1px solid var(--line-soft);
+}
+
 .hero-subtitle {
     font-size: 24px;
-    color: #ffc400;
+    color: var(--gold);
     text-transform: uppercase;
     letter-spacing: 4px;
     margin-bottom: 10px;
@@ -75,22 +94,22 @@ html, body {
 .hero-title {
     font-size: 96px;
     line-height: 0.9;
-    color: #fff;
+    color: var(--text);
     text-shadow: 0 5px 30px rgba(0,0,0,0.8);
     margin-bottom: 20px;
 }
 
 .text-highlight {
     color: transparent;
-    background: linear-gradient(180deg, #ffc400 20%, #835F0A 100%);
+    background: linear-gradient(180deg, var(--gold) 20%, var(--gold-dark) 100%);
     -webkit-background-clip: text;
     background-clip: text;
-    filter: drop-shadow(0 0 10px rgba(255, 196, 0, 0.4));
+    filter: drop-shadow(0 0 10px rgba(255, 177, 0, 0.4));
 }
 
 .hero-description {
     font-size: 22px;
-    color: #ccc;
+    color: var(--text-soft);
     max-width: 600px;
     margin: 0 auto 40px auto;
     font-family: sans-serif; 
@@ -98,20 +117,32 @@ html, body {
     text-shadow: 0 2px 4px #000;
 }
 
+/* --- Кнопки --- */
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+}
+
 .cta-button-main {
     position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 18px 50px;
     font-size: 28px;
     font-family: "Jaini", system-ui;
-    color: #fff;
+    color: var(--text);
+    text-decoration: none;
     background: transparent;
-    border: 2px solid #ffc400;
+    border: 2px solid var(--gold);
     cursor: pointer;
     text-transform: uppercase;
     letter-spacing: 2px;
     overflow: hidden;
     transition: all 0.3s ease;
-    box-shadow: 0 0 20px rgba(255, 196, 0, 0.1);
+    box-shadow: 0 0 20px rgba(255, 177, 0, 0.1);
 }
 
 .cta-button-main::before {
@@ -119,15 +150,15 @@ html, body {
     position: absolute;
     top: 0; left: -100%;
     width: 100%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 196, 0, 0.4), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 177, 0, 0.4), transparent);
     transition: 0.5s;
 }
 
 .cta-button-main:hover {
-    background: rgba(255, 196, 0, 0.1);
-    box-shadow: 0 0 40px rgba(255, 196, 0, 0.4);
+    background: rgba(255, 177, 0, 0.1);
+    box-shadow: 0 0 40px rgba(255, 177, 0, 0.4);
     transform: translateY(-3px);
-    text-shadow: 0 0 10px #ffc400;
+    text-shadow: 0 0 10px var(--gold);
 }
 
 .cta-button-main:hover::before {
@@ -139,7 +170,7 @@ html, body {
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
     width: 0; height: 0;
-    background: radial-gradient(circle, rgba(255,196,0,0.5) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(255,177,0,0.5) 0%, transparent 70%);
     border-radius: 50%;
     transition: width 0.4s, height 0.4s;
     z-index: -1;
@@ -150,31 +181,85 @@ html, body {
     opacity: 0;
 }
 
-.particles-container {
-    position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
-    z-index: 2;
-    pointer-events: none;
+/* Друга кнопка "Продовжити" — у тому ж стилі, але спокійніша */
+.cta-button-secondary {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 36px;
+    font-size: 22px;
+    font-family: "Jaini", system-ui;
+    color: var(--text);
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    background: rgba(26, 13, 3, 0.6);
+    border: 2px solid var(--line-soft);
+    cursor: pointer;
+    transition: all 0.3s ease;
 }
 
-.particle {
-    position: absolute;
-    background: #ffc400;
-    border-radius: 50%;
-    opacity: 0.6;
-    box-shadow: 0 0 10px #ffc400;
-    animation: floatUp linear infinite;
+.cta-button-secondary small {
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: var(--muted);
 }
 
-.p1 { width: 4px; height: 4px; left: 20%; bottom: -10px; animation-duration: 7s; animation-delay: 0s; }
-.p2 { width: 6px; height: 6px; left: 50%; bottom: -10px; animation-duration: 10s; animation-delay: 2s; }
-.p3 { width: 3px; height: 3px; left: 80%; bottom: -10px; animation-duration: 6s; animation-delay: 4s; }
-.p4 { width: 5px; height: 5px; left: 35%; bottom: -10px; animation-duration: 9s; animation-delay: 1s; }
+.cta-button-secondary:hover {
+    border-color: var(--gold);
+    background: rgba(255, 177, 0, 0.08);
+    transform: translateY(-3px);
+}
 
-@keyframes floatUp {
-    0% { transform: translateY(0) translateX(0); opacity: 0; }
-    10% { opacity: 0.8; }
-    100% { transform: translateY(-110vh) translateX(20px); opacity: 0; }
+.cta-button-main:focus-visible,
+.cta-button-secondary:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+
+/* --- Показники --- */
+.hero-stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 56px;
+    padding-top: 28px;
+    list-style: none;
+    border-top: 1px solid var(--line-soft);
+}
+
+.hero-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 170px;
+    padding: 12px 22px;
+    background: linear-gradient(145deg, var(--panel-dark) 0%, var(--bg-deep) 100%);
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+}
+
+.hero-stat b {
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--gold);
+}
+
+.hero-stat span {
+    font-size: 17px;
+    color: var(--muted);
+}
+
+.hero-note {
+    margin-top: 22px;
+    font-size: 15px;
+    font-family: sans-serif;
+    color: var(--muted);
+    text-shadow: 0 2px 4px #000;
 }
 
 @keyframes fadeInUp {
@@ -182,104 +267,15 @@ html, body {
     to { opacity: 1; transform: translateY(0); }
 }
 
-.features-section {
-    position: relative;
-    z-index: 2;
-    padding: 80px 20px;
-    background: #120c08;
-    border-top: 2px solid #5e3a03;
-}
-
-.section-header {
-    text-align: center;
-    margin-bottom: 60px;
-}
-
-.section-header h3 {
-    font-size: 48px;
-    color: #e0e0e0;
-    margin-bottom: 10px;
-}
-
-.header-decoration {
-    width: 100px; height: 3px;
-    background: #ffc400;
-    margin: 0 auto;
-    border-radius: 2px;
-    box-shadow: 0 0 10px #ffc400;
-}
-
-.features-grid {
-    display: flex;
-    justify-content: center;
-    gap: 40px;
-    flex-wrap: wrap;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.feature-card {
-    background: linear-gradient(145deg, #1a1512 0%, #0e0a08 100%);
-    border: 1px solid #5e3a03;
-    padding: 40px 20px;
-    border-radius: 8px;
-    width: 300px;
-    text-align: center;
-    transition: 0.3s;
-    position: relative;
-    top: 0;
-}
-
-.feature-card:hover {
-    top: -10px;
-    border-color: #ffc400;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-}
-
-.feature-icon {
-    font-size: 48px;
-    margin-bottom: 20px;
-    text-shadow: 0 0 20px rgba(255, 196, 0, 0.2);
-}
-
-.feature-card h4 {
-    font-size: 28px;
-    color: #ffc400;
-    margin-bottom: 15px;
-}
-
-.feature-card p {
-    font-size: 16px;
-    color: #aaa;
-    font-family: sans-serif;
-    line-height: 1.5;
-}
-
-.quote-section {
-    padding: 100px 20px;
-    text-align: center;
-    background: #0b0909;
-    background-image: radial-gradient(circle at center, #1a120b 0%, #0b0909 70%);
-}
-
-blockquote {
-    font-size: 36px;
-    color: #fff;
-    max-width: 800px;
-    margin: 0 auto 20px auto;
-    font-style: italic;
-    text-shadow: 0 0 10px rgba(255,255,255,0.3);
-}
-
-cite {
-    font-size: 20px;
-    color: #ffc400;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-}
-
 @media (max-width: 768px) {
     .hero-title { font-size: 64px; }
     .hero-description { font-size: 18px; }
-    .features-grid { flex-direction: column; align-items: center; }
+    .cta-button-main,
+    .cta-button-secondary { width: 100%; }
+    .hero-stat { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-content { animation: none; }
+    .hero-bg-layer { transition: none; }
 }

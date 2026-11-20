@@ -40,10 +40,15 @@ class ProfileSerializer(serializers.ModelSerializer):
     username   = serializers.CharField(source='user.username')
     email      = serializers.EmailField(source='user.email', read_only=True)
     characters = serializers.SerializerMethodField()
+    google_connected = serializers.SerializerMethodField()
 
     class Meta:
         model  = Profile
-        fields = ('username', 'email', 'bio', 'avatar', "theme", 'created_at', 'characters')
+        fields = ('username', 'email', 'bio', 'avatar', "theme", 'created_at', 'characters',
+                  'google_connected')
+
+    def get_google_connected(self, obj):
+        return bool(getattr(obj.user, 'google_sub', None))
 
     def get_characters(self, obj):
         chars = Character.objects.filter(owner=obj.user)

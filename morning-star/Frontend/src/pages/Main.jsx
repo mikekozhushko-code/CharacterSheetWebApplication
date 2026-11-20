@@ -1,86 +1,95 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import '../styles/Home_style.css';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { useLanguage } from '../context/LanguageContext'; // ✅ Імпорт хука
+import { useLanguage } from '../context/LanguageContext';
+import { authApi } from '../Api.jsx';
 
 const Home = () => {
-    const { t, language } = useLanguage(); // ✅ Дістаємо t та мову
+    const { t, language } = useLanguage();
+    const bgRef = useRef(null);
+    const [lastChar, setLastChar] = useState(null);
 
+    // Most recently created character -> "Continue" button
     useEffect(() => {
-        const handleMouseMove = (e) => {
-            const moveX = (e.clientX * -0.02);
-            const moveY = (e.clientY * -0.02);
-            const hero = document.querySelector('.hero-bg-layer');
-            if (hero) {
-                hero.style.transform = `translate(${moveX}px, ${moveY}px) scale(1.1)`;
-            }
-        };
-        window.addEventListener('mousemove', handleMouseMove);
-        return () => window.removeEventListener('mousemove', handleMouseMove);
+        authApi.get('/characters/')
+            .then(res => {
+                const list = Array.isArray(res.data) ? res.data : [];
+                if (list.length) setLastChar(list.reduce((a, b) => (b.id > a.id ? b : a)));
+            })
+            .catch(() => {});
     }, []);
 
+    // Background parallax via ref + rAF; disabled for "reduce motion"
+    useEffect(() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+        let frame = 0;
+        const handleMouseMove = (e) => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                if (!bgRef.current) return;
+                const moveX = e.clientX * -0.02;
+                const moveY = e.clientY * -0.02;
+                bgRef.current.style.transform = `translate(${moveX}px, ${moveY}px) scale(1.1)`;
+            });
+        };
+        window.addEventListener('mousemove', handleMouseMove);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('mousemove', handleMouseMove);
+        };
+    }, []);
+
+    const stats = [
+        { value: '5e', label: t('heroStat1') },
+        { value: '0–9', label: t('heroStat2') },
+        { value: t('heroStat3Value'), label: t('heroStat3') },
+    ];
+
     return (
-        // ✅ Додаємо клас lang-uk для зміни шрифтів
         <div className={`home-wrapper ${language === 'uk' ? 'lang-uk' : ''}`}>
             <Header />
 
             <section className="hero-section">
-                <div className="hero-bg-layer"></div>
+                <div className="hero-bg-layer" ref={bgRef}></div>
                 <div className="hero-overlay"></div>
-                
-                <div className="particles-container">
-                    <div className="particle p1"></div>
-                    <div className="particle p2"></div>
-                    <div className="particle p3"></div>
-                    <div className="particle p4"></div>
-                </div>
 
                 <div className="hero-content">
+                    <span className="hero-badge">{t('heroBadge')}</span>
+
                     <h2 className="hero-subtitle">{t('heroSubtitle')}</h2>
                     <h1 className="hero-title">
                         <span>{t('heroTitle1')}</span> <br />
                         <span className="text-highlight">{t('heroTitle2')}</span>
                     </h1>
                     <p className="hero-description">{t('heroDesc')}</p>
-                    
-                    <button className="cta-button-main">
-                        <span className="btn-text">{t('btnCreate')}</span>
-                        <div className="btn-glow"></div>
-                    </button>
-                </div>
-            </section>
 
-            <section className="features-section">
-                <div className="section-header">
-                    <h3>{t('featuresTitle')}</h3>
-                    <div className="header-decoration"></div>
-                </div>
+                    <div className="hero-actions">
+                        <Link to="/character" className="cta-button-main">
+                            <span className="btn-text">{t('btnCreate')}</span>
+                            <div className="btn-glow"></div>
+                        </Link>
 
-                <div className="features-grid">
-                    <div className="feature-card">
-                        <div className="feature-icon">⚔️</div>
-                        <h4>{t('feat1_title')}</h4>
-                        <p>{t('feat1_desc')}</p>
+                        {lastChar && (
+                            <Link to={`/character-info/${lastChar.id}/edit`} className="cta-button-secondary">
+                                <span>{t('btnContinue')}: {lastChar.name}</span>
+                                <small>{t(lastChar.class_type?.toLowerCase())} · {lastChar.level} {t('lvl')}</small>
+                            </Link>
+                        )}
                     </div>
-                    <div className="feature-card">
-                        <div className="feature-icon">📜</div>
-                        <h4>{t('feat2_title')}</h4>
-                        <p>{t('feat2_desc')}</p>
-                    </div>
-                    <div className="feature-card">
-                        <div className="feature-icon">🎒</div>
-                        <h4>{t('feat3_title')}</h4>
-                        <p>{t('feat3_desc')}</p>
-                    </div>
-                </div>
-            </section>
 
-            <section className="quote-section">
-                <blockquote>
-                    "{t('quote')}"
-                </blockquote>
-                <cite>— {t('dm')}</cite>
+                    <ul className="hero-stats">
+                        {stats.map((s) => (
+                            <li className="hero-stat" key={s.label}>
+                                <b>{s.value}</b>
+                                <span>{s.label}</span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    <p className="hero-note">{t('heroNote')}</p>
+                </div>
             </section>
 
             <Footer />

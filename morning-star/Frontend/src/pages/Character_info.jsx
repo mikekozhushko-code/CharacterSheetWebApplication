@@ -11,31 +11,6 @@ import { authApi } from '../Api.jsx';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
-const IconSword = () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
-    </svg>
-);
-
-const IconClock = () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-    </svg>
-);
-
-const IconTarget = () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
-    </svg>
-);
-
-const IconSkull = () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 18l6 0"/><path d="M10 22l4 0"/><path d="M12 2v4"/><circle cx="12" cy="12" r="8"/>
-        <path d="M9.5 12a.5 .5 0 1 0 0 -1a.5 .5 0 0 0 0 1"/><path d="M14.5 12a.5 .5 0 1 0 0 -1a.5 .5 0 0 0 0 1"/>
-    </svg>
-);
-
 const IconChevronDown = ({ rotated }) => (
     <svg
         width="16" height="16" viewBox="0 0 24 24"
@@ -122,48 +97,39 @@ const getSpellStats = (spell) => {
     return { value: '-', className: '' };
 };
 
-// ─── Small UI components ──────────────────────────────────────────────────────
-
-/** Ability score card shown in the left column (STR, DEX, etc.). */
-const VerticalStat = ({ stat, onClick, t }) => (
-    <div className="v-stat-card" onClick={onClick}>
-        <div className="v-stat-mod">{stat.mod}</div>
-        <div className="v-stat-val">{stat.val}</div>
-        {/* Use stat.id as translation key — matches 'str', 'dex', etc. */}
-        <div className="v-stat-name">{t(stat.id).slice(0, 3).toUpperCase()}</div>
-        <div className="v-stat-save-tiny">SV {stat.save}</div>
-    </div>
-);
-
-/** Single skill row with a proficiency indicator dot. */
-const SkillPanel = ({ skill, onClick, t }) => {
-    // Server returns English name — map it to a translation key
-    const translationKey = SKILL_NAME_TO_KEY[skill.n] ?? skill.n;
-    return (
-        <div className="skill-strip" onClick={onClick}>
-            <div className={`skill-indicator ${skill.proof ? 'proficient' : ''}`}/>
-            <span className="skill-name">
-                {t(translationKey)} <span className="skill-stat-tag">({skill.id.toUpperCase()})</span>
-            </span>
-            <span className="skill-val">{skill.v}</span>
-        </div>
-    );
+/** "+2" / "-1" formatting for modifiers coming from the server as numbers. */
+const fmt = (n) => {
+    const v = parseInt(n, 10);
+    if (Number.isNaN(v)) return String(n ?? '');
+    return v >= 0 ? `+${v}` : `${v}`;
 };
+
+// Server uses 'chr' for Charisma; translations use 'cha'
+const statKey = (id) => (id === 'chr' ? 'cha' : id);
+
+// Column layout of the ability blocks (new design)
+const ABILITY_COLUMNS = [['str', 'con', 'int', 'chr'], ['dex', 'wis']];
+
+/** Keyboard-accessible click target (Enter / Space activate it). */
+const press = (fn) => ({
+    role: 'button',
+    tabIndex: 0,
+    onClick: fn,
+    onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e); } },
+});
 
 /** Inline-editable attack row (name / bonus / damage / delete). */
 const AttackRow = ({ attack, onUpdate, onCommit, onRemove }) => (
-    <div className="attack-row-clean">
-        <input type="text" className="clean-input name" value={attack.name}
-            onChange={(e) => onUpdate(attack.id, 'name', e.target.value)} onBlur={onCommit}/>
-        <div className="bonus-box">
-            <input type="text" className="clean-input bonus" value={attack.bonus}
+    <div className="cs-atk">
+        <div className="cs-atk-grid cs-atk-grid-4">
+            <input type="text" className="cs-input" value={attack.name}
+                onChange={(e) => onUpdate(attack.id, 'name', e.target.value)} onBlur={onCommit}/>
+            <input type="text" className="cs-input cs-center" value={attack.bonus}
                 onChange={(e) => onUpdate(attack.id, 'bonus', e.target.value)} onBlur={onCommit}/>
-        </div>
-        <div className="damage-box">
-            <input type="text" className="clean-input damage" value={attack.damage}
+            <input type="text" className="cs-input" value={attack.damage}
                 onChange={(e) => onUpdate(attack.id, 'damage', e.target.value)} onBlur={onCommit}/>
+            <button className="cs-btn" onClick={() => onRemove(attack.id)}>−</button>
         </div>
-        <button className="clean-delete-btn" onClick={() => onRemove(attack.id)}>−</button>
     </div>
 );
 
@@ -566,6 +532,28 @@ const Character_info = () => {
     const [selectedStat, setSelectedStat] = useState(null);
     const [genericData, setGenericData]   = useState({ title: '', key: '' });
 
+    // Toast (long rest confirmation)
+    const [toast, setToast] = useState('');
+    const toastTimer        = useRef(null);
+    const notify = (msg) => {
+        setToast(msg);
+        clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setToast(''), 2600);
+    };
+    useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+    // Sticky mini-bar appears once the character strip scrolls out of view
+    const [topEl, setTopEl] = useState(null);
+    const [stuck, setStuck] = useState(false);
+    useEffect(() => {
+        if (!topEl || typeof IntersectionObserver === 'undefined') return undefined;
+        const io = new IntersectionObserver(([entry]) => {
+            setStuck(!entry.isIntersecting && entry.boundingClientRect.bottom < 0);
+        }, { threshold: 0 });
+        io.observe(topEl);
+        return () => io.disconnect();
+    }, [topEl]);
+
     // ── API layer ─────────────────────────────────────────────────────────────
 
     /**
@@ -745,250 +733,284 @@ const Character_info = () => {
         if (!isCantrip && (!slots || slots.max === 0) && tierSpells.length === 0) return null;
 
         return (
-            <div className="spell-tier-block" key={level}>
-                <div className="tier-header">
-                    <div className="th-left">
-                        <span className="th-level-badge">{isCantrip ? 'C' : level}</span>
-                        <span className="th-title">{isCantrip ? t('cantrips') : `${t('level')} ${level}`}</span>
-                        {!isCantrip && (
-                            <div className="slot-bubbles">
-                                {Array.from({ length: 4 }).map((_, i) => (
-                                    <div
-                                        key={i}
-                                        className={`slot-bubble ${i < (slots?.used || 0) ? 'used' : ''}`}
-                                        onClick={() => toggleSlotUsage(level, i)}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                    <button className="tier-add-btn" onClick={() => openSpellModalForLevel(level)}>+</button>
+            <div className="cs-tier" key={level}>
+                <div className="cs-tier-head">
+                    <span className="cs-badge">{isCantrip ? 'C' : level}</span>
+                    <span className="cs-tier-title">{isCantrip ? t('cantrips') : `${t('level')} ${level}`}</span>
+                    {!isCantrip && (
+                        <div className="cs-slots">
+                            {Array.from({ length: 4 }).map((_, i) => (
+                                <button
+                                    key={i}
+                                    className={`cs-slot ${i < (slots?.used || 0) ? 'used' : ''}`}
+                                    onClick={() => toggleSlotUsage(level, i)}
+                                    aria-label="spell slot"
+                                />
+                            ))}
+                        </div>
+                    )}
+                    <button className="cs-btn" onClick={() => openSpellModalForLevel(level)}>+</button>
                 </div>
 
-                <div className="tier-list-container">
-                    {tierSpells.length === 0
-                        ? <div className="tier-empty">{t('noSpells')}</div>
-                        : tierSpells.map((spell) => {
-                            const isExpanded = expandedSpells[spell.name];
-                            const spellStats = getSpellStats(spell);
-                            return (
-                                <div
-                                    key={spell.name}
-                                    className={`spell-row-item ${isExpanded ? 'expanded' : ''}`}
-                                    onClick={() => toggleSpellExpand(spell.name)}
-                                >
-                                    <div className="sr-header">
-                                        <div className="sr-name">{spell.name}</div>
-                                        <div className={`sr-info-box ${spellStats.className}`}>{spellStats.value}</div>
-                                        <div className="sr-info">{spell.duration || 'Instant'}</div>
-                                        <div className="sr-info">{spell.range || 'Touch'}</div>
-                                    </div>
-                                    {isExpanded && (
-                                        <div className="sr-details">
-                                            <div className="sr-meta-tags">
-                                                <span>{capitalize(spell.school)}</span>
-                                                <span>{spell.components?.join(', ').toUpperCase()}</span>
-                                                <span>{spell.actionType}</span>
-                                            </div>
-                                            <p>{spell.description}</p>
-                                            <button
-                                                className="delete-spell-btn"
-                                                onClick={(e) => { e.stopPropagation(); toggleSpell(spell); }}
-                                            >
-                                                {t('unprepare')}
-                                            </button>
-                                        </div>
-                                    )}
+                {tierSpells.length === 0
+                    ? <div className="cs-empty">{t('noSpells')}</div>
+                    : tierSpells.map((spell) => {
+                        const isExpanded = expandedSpells[spell.name];
+                        const spellStats = getSpellStats(spell);
+                        return (
+                            <div key={spell.name} className={`cs-spell ${isExpanded ? 'open' : ''}`}>
+                                <div className="cs-spell-head" onClick={() => toggleSpellExpand(spell.name)}>
+                                    <span className="cs-spell-name">{spell.name}</span>
+                                    <span className={`cs-chip ${spellStats.className}`}>{spellStats.value}</span>
+                                    <span className="cs-spell-info">{spell.duration || 'Instant'}</span>
+                                    <span className="cs-spell-info">{spell.range || 'Touch'}</span>
                                 </div>
-                            );
-                        })
-                    }
-                </div>
+                                {isExpanded && (
+                                    <div className="cs-spell-body">
+                                        <div className="cs-meta">
+                                            <span>{capitalize(spell.school)}</span>
+                                            <span>{spell.components?.join(', ').toUpperCase()}</span>
+                                            <span>{spell.actionType}</span>
+                                        </div>
+                                        <p>{spell.description}</p>
+                                        <button className="cs-btn cs-wide" onClick={() => toggleSpell(spell)}>
+                                            {t('unprepare')}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })
+                }
             </div>
         );
     };
 
+    // ── Long rest: full HP, all spell slots back, -1 exhaustion ──────────────
+    const longRest = () => {
+        if (!char) return;
+        const resetSlots = Object.fromEntries(
+            Object.entries(spellSlots).map(([k, v]) => [k, { ...v, used: 0 }]),
+        );
+        setSpellSlots(resetSlots);
+        patch({
+            hp_current:  char.hpMax,
+            exhaustion:  Math.max(0, (parseInt(char.exhaustion, 10) || 0) - 1),
+            spell_slots: resetSlots,
+        });
+        notify(t('restDone'));
+    };
+
     // ── Derived values ────────────────────────────────────────────────────────
 
-    // XP bar width as a percentage, capped at 100
-    const xpPerc = Math.min(((char?.xp ?? 0) / (char?.maxXp ?? 300)) * 100, 100);
+    // XP bar fill as a percentage, capped at 100
+    const xpPerc = Math.min(((char?.xp ?? 0) / (char?.maxXp || 300)) * 100, 100);
 
-    const COMBAT_STATS = [
-        { key: 'initiative',  label: t('initiative')  },
-        { key: 'inspiration', label: t('inspiration') },
-        { key: 'exhaustion',  label: t('exhaustion')  },
-    ];
+    const hpPct   = char?.hpMax > 0 ? char.hpCurrent / char.hpMax : 0;
+    const hpState = hpPct <= 0.25 ? 'crit' : hpPct <= 0.5 ? 'low' : '';
+
+    // Passive scores = 10 + the skill's total bonus (server already adds proficiency)
+    const passive = (skillName) => 10 + (parseInt(skills.find((s) => s.n === skillName)?.v, 10) || 0);
+
+    const skillLabel = (s) => t(SKILL_NAME_TO_KEY[s.n] ?? s.n);
 
     const TABS = [
         { id: 'attacks',    label: t('tabAttacks') },
-        { id: 'spells',     label: t('tabSpells')  },
+        { id: 'skills',     label: t('skillsTitle') },
         { id: 'inventory',  label: t('tabItems')   },
-        { id: 'notes',      label: t('tabNotes')   },
         { id: 'appearance', label: t('tabLook')    },
         { id: 'goals',      label: t('tabGoals')   },
+        { id: 'notes',      label: t('tabNotes')   },
+        { id: 'spells',     label: t('tabSpells')  },
     ];
 
-    const HUD_STATS = [
-        { key: 'ac',    label: t('ac'),   modalTitle: t('armorClass')  },
-        { key: 'speed', label: t('spd'),  modalTitle: t('speed')       },
-        { key: 'prof',  label: t('prof'), modalTitle: t('proficiency') },
-    ];
+    // Values edited through the generic modal live either in `char` (ac, speed…)
+    // or on the character itself (name, race, class_type)
+    const genericValue = char?.[genericData.key] ?? character?.[genericData.key];
 
     // ── Loading guard ─────────────────────────────────────────────────────────
 
     if (!character || !char || !stats.length) return <p>Loading...</p>;
 
+    // ── Ability block ─────────────────────────────────────────────────────────
+
+    const renderAbility = (abilityId) => {
+        const stat = stats.find((s) => s.id === abilityId);
+        if (!stat) return null;
+        const abilitySkills = skills.filter((s) => s.id === abilityId);
+        return (
+            <section className="ability" key={stat.id}>
+                <div className="ability-head">
+                    <h2>{t(statKey(stat.id))}</h2>
+                    <hr />
+                    <div className="score" {...press(() => openStat(stat))}>{stat.val}</div>
+                </div>
+
+                <div className="row">
+                    <div className="chk" {...press(() => openStat(stat))}>
+                        <span>{t('check')}</span>
+                        <b>{fmt(stat.mod)}</b>
+                    </div>
+                    <div className="chk save" {...press(() => openStat(stat))}>
+                        <i className="dot"></i>
+                        <span>{t('savingThrow')}</span>
+                        <b>{fmt(stat.save)}</b>
+                    </div>
+                </div>
+
+                {abilitySkills.map((skill) => (
+                    <div className="skill" key={skill.n} {...press(() => toggleSkillProficiency(skill.n))}>
+                        <i className={`dot ${skill.proof ? 'on' : ''}`}></i>
+                        <span>{skillLabel(skill)}</span>
+                        <b>{fmt(skill.v)}</b>
+                    </div>
+                ))}
+            </section>
+        );
+    };
+
     // ── Render ────────────────────────────────────────────────────────────────
 
     return (
-        <div className="char-info-wrapper">
+        <div className={`char-info-wrapper ${language === 'uk' ? 'lang-uk' : ''}`}>
             <Header />
 
-            {/* ── HUD panel ── */}
-            <div className="hud-panel">
-                <div className="hud-left">
-                    {/* Avatar — click to replace */}
-                    <div className="hud-avatar" onClick={() => fileInputRef.current.click()}>
+            <div className="fit-plain">
+                {/* ── Character strip ── */}
+                <div className="top" ref={setTopEl}>
+                    <div
+                        className="avatar" role="button" tabIndex={0}
+                        onClick={() => fileInputRef.current.click()}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current.click(); } }}
+                    >
                         <input type="file" accept="image/*" ref={fileInputRef} style={{ display: 'none' }} onChange={handleImageUpload}/>
                         <img
-                            src={character.avatar} alt="Avatar"
-                            onError={(e) => { e.target.src = 'https://via.placeholder.com/150/15100d/ffc400?text=No+Image'; }}
+                            src={character.avatar || '/assets/icons/profile.svg'} alt="Avatar"
+                            onError={(e) => { e.target.src = '/assets/icons/profile.svg'; }}
                         />
                     </div>
 
-                    {/* Name / race / class / XP bar */}
-                    <div className="hud-info">
-                        <h1 className="editable-text" onClick={() => openGeneric('name', t('characterName'))}>
-                            {character.name} <span className="edit-icon">✎</span>
-                        </h1>
-                        <div className="hud-sub">
-                            <span className="editable-text" onClick={() => openGeneric('race', t('race'))}>
-                                {character.race || t('race')} <span className="edit-icon">✎</span>
+                    <div className="who">
+                        <h1 {...press(() => openGeneric('name', t('characterName')))}>{character.name}</h1>
+                        <p>
+                            <span {...press(() => openGeneric('race', t('race')))}>{character.race || t('race')}</span>
+                            {' - '}
+                            <span {...press(() => openGeneric('class_type', t('charClass')))}>{character.class_type || t('charClass')}</span>
+                        </p>
+                        <div className="xp" {...press(() => toggleModal('xp', true))}>
+                            <span className="lvl">{character.level}{t('lvl')}</span>
+                            <span className="bar" style={{ background: `linear-gradient(90deg, rgba(224,48,43,.6) ${xpPerc}%, transparent ${xpPerc}%)` }}>
+                                {char.xp}/{char.maxXp}
                             </span>
-                            <span className="hud-sub-separator">•</span>
-                            <span className="editable-text" onClick={() => openGeneric('class_type', t('charClass'))}>
-                                {character.class_type || t('charClass')} <span className="edit-icon">✎</span>
-                            </span>
                         </div>
-                        <div className="hud-xp-bar" onClick={() => toggleModal('xp', true)}>
-                            <div className="hud-xp-fill" style={{ width: `${xpPerc}%` }}/>
-                            <span className="hud-xp-text">{t('lvl')} {character.level} • {char.xp} / {char.maxXp}</span>
-                        </div>
+                    </div>
+
+                    <div className="armor" {...press(() => openGeneric('ac', t('armorClass')))} title={t('armorClass')}>{char.ac}</div>
+                    <div className="stat" {...press(() => openGeneric('speed', t('speed')))}><b>{char.speed}</b><span>{t('speed')}</span></div>
+                    <div className="stat" {...press(() => openGeneric('prof', t('proficiency')))}><b>{fmt(char.prof)}</b><span>{t('proficiency')}</span></div>
+                    <div className="coin" {...press(() => toggleModal('money', true))}><i>$</i><span>{char.wallet?.gp ?? 0}</span></div>
+                    <button className="rest" onClick={longRest} title={t('longRest')} aria-label={t('longRest')}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /><path d="M17 3v4M15 5h4" /></svg>
+                    </button>
+                    <div className={`hp ${hpState}`} {...press(() => toggleModal('hp', true))}>
+                        <img src="/assets/icons/Hp.svg" alt="HP" />
+                        <span>{char.hpCurrent} / {char.hpMax}</span>
                     </div>
                 </div>
 
-                {/* AC / Speed / Prof / Gold / HP */}
-                <div className="hud-stats">
-                    {HUD_STATS.map(({ key, label, modalTitle }) => (
-                        <div key={key} className="hud-stat-hex" onClick={() => openGeneric(key, modalTitle)}>
-                            <span className="hex-val">{char[key]}</span>
-                            <span className="hex-lbl">{label}</span>
-                        </div>
-                    ))}
-                    <div className="hud-stat-pill" onClick={() => toggleModal('money', true)}>
-                        <span style={{ color: '#ffc107' }}>$</span> {char.wallet.gp}
+                <main>
+                    {/* Column 1 */}
+                    <div className="col">
+                        {ABILITY_COLUMNS[0].map(renderAbility)}
                     </div>
-                    <div className="hud-hp-block" onClick={() => toggleModal('hp', true)}>
-                        <img src="/assets/icons/Hp.svg" className="hud-hp-icon" alt="HP"/>
-                        <div className="hud-hp-vals">{char.hpCurrent} <span className="max-hp">/{char.hpMax}</span></div>
+
+                    {/* Column 2 */}
+                    <div className="col">
+                        {ABILITY_COLUMNS[1].map(renderAbility)}
+
+                        <section className="passive">
+                            <h3>{t('passiveSenses')}</h3>
+                            <div className="p-row"><b>{passive('Perception')}</b><span>{t('passivePerception')}</span></div>
+                            <div className="p-row"><b>{passive('Insight')}</b><span>{t('passiveInsight')}</span></div>
+                            <div className="p-row"><b>{passive('Investigation')}</b><span>{t('passiveInvestigation')}</span></div>
+                        </section>
                     </div>
-                </div>
-            </div>
 
-            {/* ── Main three-column grid ── */}
-            <div className="dashboard-grid">
-
-                {/* LEFT: Ability scores */}
-                <div className="col-attributes">
-                    {stats.map((s) => <VerticalStat key={s.id} stat={s} t={t} onClick={() => openStat(s)}/>)}
-                </div>
-
-                {/* CENTER: Combat quick-stats + tabbed panes */}
-                <div className="col-action-deck">
-                    <div className="combat-quick-row">
-                        {COMBAT_STATS.map(({ key, label }) => (
-                            <div key={key} className="quick-stat" onClick={() => openGeneric(key, label)}>
-                                <span className="qs-label">{label}</span>
-                                <span className="qs-val">{char[key]}</span>
+                    {/* Right panel */}
+                    <div className="right">
+                        <div className="quick quick-3">
+                            <div className="q" {...press(() => openGeneric('initiative', t('initiative')))}><b>{fmt(char.initiative)}</b>{t('initiative')}</div>
+                            <div className="q" {...press(() => openGeneric('inspiration', t('inspiration')))}><b>{char.inspiration}</b>{t('inspiration')}</div>
+                            <div className="q" {...press(() => openGeneric('exhaustion', t('exhaustion')))}>
+                                <b style={{ color: char.exhaustion > 0 ? '#ef5350' : undefined }}>{char.exhaustion}</b>{t('exhaustion')}
                             </div>
-                        ))}
-                    </div>
-
-                    <div className="deck-tabs-wrapper">
-                        <div className="deck-nav">
-                            {TABS.map(({ id: tabId, label }) => (
-                                <label key={tabId} className={activeTab === tabId ? 'active' : ''} onClick={() => setActiveTab(tabId)}>
-                                    {label}
-                                </label>
-                            ))}
                         </div>
 
-                        <div className="deck-content">
+                        <nav className="tabs" role="tablist">
+                            {TABS.map(({ id: tabId, label }) => (
+                                <button key={tabId} role="tab" aria-selected={activeTab === tabId} onClick={() => setActiveTab(tabId)}>
+                                    {label}
+                                </button>
+                            ))}
+                        </nav>
 
-                            {/* Attacks tab */}
+                        <div className="panel">
+
+                            {/* Attacks */}
                             {activeTab === 'attacks' && (
-                                <div className="deck-pane">
-                                    <div className="attack-header-labels">
-                                        <span className="lbl-name"><IconSword /> {t('atkName')}</span>
-                                        <span className="lbl-bonus"><IconTarget /> {t('atkBonus')}</span>
-                                        <span className="lbl-dmg"><IconSkull /> {t('atkDamage')}</span>
-                                        <div className="lbl-actions">
-                                            <button className="small-add-btn" onClick={addAttack}>+</button>
-                                        </div>
+                                <>
+                                    <div className="cs-atk-grid cs-atk-grid-4 cs-head">
+                                        <span>{t('atkName')}</span>
+                                        <span className="cs-center">{t('atkBonus')}</span>
+                                        <span>{t('atkDamage')}</span>
+                                        <button className="cs-btn" onClick={addAttack}>+</button>
                                     </div>
-                                    <div className="attacks-list-clean">
-                                        {attacks.map((att) => (
-                                            <AttackRow key={att.id} attack={att} onUpdate={updateAttack} onCommit={saveAttacks} onRemove={removeAttack}/>
-                                        ))}
-                                    </div>
+                                    {attacks.map((att) => (
+                                        <AttackRow key={att.id} attack={att} onUpdate={updateAttack} onCommit={saveAttacks} onRemove={removeAttack}/>
+                                    ))}
+
                                     {/* Saved on blur — avoids a PATCH request on every keystroke */}
-                                    <div className="sheet-section">
-                                        <div className="sheet-label">{t('atkAndSpellcasting')}</div>
-                                        <textarea className="sheet-textarea" value={attackNotes}
-                                            onChange={(e) => setAttackNotes(e.target.value)}
-                                            onBlur={() => updateField('attack_notes', attackNotes)}/>
-                                    </div>
-                                    <div className="sheet-section">
-                                        <div className="sheet-label">{t('featuresAndTraits')}</div>
-                                        <textarea className="sheet-textarea" value={featuresNotes}
-                                            onChange={(e) => setFeaturesNotes(e.target.value)}
-                                            onBlur={() => updateField('features_notes', featuresNotes)}/>
-                                    </div>
+                                    <h4>{t('atkAndSpellcasting')}</h4>
+                                    <textarea className="cs-textarea" value={attackNotes}
+                                        onChange={(e) => setAttackNotes(e.target.value)}
+                                        onBlur={() => updateField('attack_notes', attackNotes)}/>
+
+                                    <h5>{t('featuresAndTraits')}</h5>
+                                    <textarea className="cs-textarea" value={featuresNotes}
+                                        onChange={(e) => setFeaturesNotes(e.target.value)}
+                                        onBlur={() => updateField('features_notes', featuresNotes)}/>
+                                </>
+                            )}
+
+                            {/* Skills (all in one list) */}
+                            {activeTab === 'skills' && (
+                                <div className="cs-list">
+                                    {skills.map((s) => (
+                                        <div className="cs-skill" key={s.n} {...press(() => toggleSkillProficiency(s.n))}>
+                                            <i className={`dot ${s.proof ? 'on' : ''}`}></i>
+                                            <span className="cs-skill-name">{skillLabel(s)}</span>
+                                            <span className="cs-skill-ab">{t(statKey(s.id)).slice(0, 3).toUpperCase()}</span>
+                                            <b>{fmt(s.v)}</b>
+                                        </div>
+                                    ))}
                                 </div>
                             )}
 
-                            {/* Spells tab */}
-                            {activeTab === 'spells' && (
-                                <div className="deck-pane spells-container">
-                                    <div className="spells-col-header">
-                                        <span className="col-h-name">{t('spellName')}</span>
-                                        <span className="col-h-icon"><IconSword/></span>
-                                        <span className="col-h-icon"><IconClock/></span>
-                                        <span className="col-h-icon"><IconTarget/></span>
-                                    </div>
-                                    {SPELL_TIER_LEVELS.map((lvl) => renderSpellTier(lvl))}
-                                    <button className="settings-btn-long mt-20" onClick={() => openSpellModalForLevel('All')}>
-                                        {t('openGrimoire')}
-                                    </button>
-                                </div>
-                            )}
-
-                            {/* Inventory tab */}
+                            {/* Items */}
                             {activeTab === 'inventory' && (
-                                <div className="deck-pane">
-                                    <div className="inv-top-row">
-                                        <div className="inv-field-group">
+                                <>
+                                    <div className="cs-top-row">
+                                        <div className="cs-field">
                                             <label>{t('carryingCapacity')}</label>
-                                            <input type="text" className="inv-input-box" value={inventoryCapacity}
+                                            <input type="text" className="cs-input" value={inventoryCapacity}
                                                 placeholder={t('carryingCapacity')}
                                                 onChange={(e) => setInventoryCapacity(e.target.value)}
                                                 onBlur={() => updateField('inventory_capacity', inventoryCapacity)}/>
                                         </div>
-                                        <div className="inv-field-group small">
+                                        <div className="cs-field">
                                             <label>{t('size')}</label>
-                                            <select className="inv-select-box" value={creatureSize}
-                                                onChange={(e) => setCreatureSize(e.target.value)}
-                                                onBlur={() => updateField('creature_size', creatureSize)}
+                                            <select className="cs-select" value={creatureSize}
+                                                onChange={(e) => { setCreatureSize(e.target.value); updateField('creature_size', e.target.value); }}
                                             >
                                                 {CREATURE_SIZES.map(({ value, key }) => (
                                                     <option key={value} value={value}>{t(key)}</option>
@@ -996,69 +1018,73 @@ const Character_info = () => {
                                             </select>
                                         </div>
                                     </div>
-                                    <div className="sheet-section">
-                                        <div className="sheet-label">{t('equipment')}</div>
-                                        <textarea className="sheet-textarea large" value={inventory}
-                                            placeholder={t('phEquipment')}
-                                            onChange={(e) => setInventory(e.target.value)}
-                                            onBlur={() => updateField('inventory', inventory)}/>
-                                    </div>
-                                    <div className="sheet-section">
-                                        <div className="sheet-label">{t('treasures')}</div>
-                                        <textarea className="sheet-textarea large" value={treasure}
-                                            placeholder={t('phTreasures')}
-                                            onChange={(e) => setTreasure(e.target.value)}
-                                            onBlur={() => updateField('treasure', treasure)}/>
-                                    </div>
-                                </div>
+
+                                    <h4>{t('equipment')}</h4>
+                                    <textarea className="cs-textarea cs-mid" value={inventory}
+                                        placeholder={t('phEquipment')}
+                                        onChange={(e) => setInventory(e.target.value)}
+                                        onBlur={() => updateField('inventory', inventory)}/>
+
+                                    <h4>{t('treasures')}</h4>
+                                    <textarea className="cs-textarea cs-mid" value={treasure}
+                                        placeholder={t('phTreasures')}
+                                        onChange={(e) => setTreasure(e.target.value)}
+                                        onBlur={() => updateField('treasure', treasure)}/>
+                                </>
                             )}
 
-                            {/* Notes tab */}
-                            {activeTab === 'notes' && (
-                                <div className="deck-pane">
-                                    <textarea className="epic-textarea" value={notes} placeholder={t('phNotes')}
-                                        onChange={(e) => setNotes(e.target.value)}
-                                        onBlur={() => updateField('notes', notes)}/>
-                                </div>
-                            )}
-
-                            {/* Appearance tab */}
+                            {/* Appearance */}
                             {activeTab === 'appearance' && (
-                                <div className="deck-pane">
-                                    <textarea className="epic-textarea" value={appearance} placeholder={t('phLook')}
-                                        onChange={(e) => setAppearance(e.target.value)}
-                                        onBlur={() => updateField('appearance', appearance)}/>
-                                </div>
+                                <textarea className="cs-textarea cs-tall" value={appearance} placeholder={t('phLook')}
+                                    onChange={(e) => setAppearance(e.target.value)}
+                                    onBlur={() => updateField('appearance', appearance)}/>
                             )}
 
-                            {/* Goals tab */}
+                            {/* Goals */}
                             {activeTab === 'goals' && (
-                                <div className="deck-pane">
-                                    <textarea className="epic-textarea" value={goals} placeholder={t('phGoals')}
-                                        onChange={(e) => setGoals(e.target.value)}
-                                        onBlur={() => updateField('goals', goals)}/>
-                                </div>
+                                <textarea className="cs-textarea cs-tall" value={goals} placeholder={t('phGoals')}
+                                    onChange={(e) => setGoals(e.target.value)}
+                                    onBlur={() => updateField('goals', goals)}/>
                             )}
 
+                            {/* Notes */}
+                            {activeTab === 'notes' && (
+                                <textarea className="cs-textarea cs-tall" value={notes} placeholder={t('phNotes')}
+                                    onChange={(e) => setNotes(e.target.value)}
+                                    onBlur={() => updateField('notes', notes)}/>
+                            )}
+
+                            {/* Spells */}
+                            {activeTab === 'spells' && (
+                                <>
+                                    {SPELL_TIER_LEVELS.map((lvl) => renderSpellTier(lvl))}
+                                    <button className="cs-btn cs-wide" onClick={() => openSpellModalForLevel('All')}>
+                                        {t('openGrimoire')}
+                                    </button>
+                                </>
+                            )}
                         </div>
                     </div>
-                </div>
-
-                {/* RIGHT: Skills panel */}
-                <div className="col-skills-panel">
-                    <div className="panel-header">{t('skillsTitle')}</div>
-                    {skills.map((s, i) => (
-                        <SkillPanel key={`${s.id}-${i}`} skill={s} t={t} onClick={() => toggleSkillProficiency(s.n)}/>
-                    ))}
-                    {/* Passive scores — static for now, can be derived from stats later */}
-                    <div className="passives-box">
-                        <div className="passive-line"><span className="pv-val">12</span> {t('perception')}</div>
-                        <div className="passive-line"><span className="pv-val">14</span> {t('investigation')}</div>
-                        <div className="passive-line"><span className="pv-val">10</span> {t('insight')}</div>
-                    </div>
-                </div>
-
+                </main>
             </div>
+
+            {/* Sticky mini-bar: shows once the character strip has scrolled away */}
+            <div className={`mini-bar ${stuck ? 'on' : ''}`} aria-hidden={!stuck}>
+                <div className="mini-who">
+                    <img src={character.avatar || '/assets/icons/profile.svg'} alt="" />
+                    <b>{character.name}</b>
+                    <span>{character.race} · {character.class_type} · {character.level}{t('lvl')}</span>
+                </div>
+                <div className="mini-stats">
+                    <button className="mini-pill" tabIndex={stuck ? 0 : -1} onClick={() => openGeneric('ac', t('armorClass'))} title={t('armorClass')}>{t('ac')} {char.ac}</button>
+                    <button className={`mini-pill mini-hp ${hpState}`} tabIndex={stuck ? 0 : -1} onClick={() => toggleModal('hp', true)} title="HP">♥ {char.hpCurrent}/{char.hpMax}</button>
+                    <span className="mini-pill mini-static">{t('initiative')} {fmt(char.initiative)}</span>
+                    <span className="mini-pill mini-static">{t('speed')} {char.speed}</span>
+                    <button className="mini-pill" tabIndex={stuck ? 0 : -1} onClick={longRest} title={t('longRest')} aria-label={t('longRest')}>☾</button>
+                </div>
+            </div>
+
+            {toast && <div className="cs-toast" role="status">{toast}</div>}
 
             {/* ── Modals ── */}
             <StatModal
@@ -1081,7 +1107,7 @@ const Character_info = () => {
             />
             <GenericEditModal
                 isOpen={modals.generic} onClose={() => toggleModal('generic', false)}
-                title={genericData.title} value={char[genericData.key]} t={t}
+                title={genericData.title} value={genericValue} t={t}
                 onSave={(v) => updateField(genericData.key, v)}
             />
             <SpellSettingsModal

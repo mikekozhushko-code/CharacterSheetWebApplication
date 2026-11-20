@@ -1,40 +1,95 @@
-footer {
-    width: 100%;
-    padding: 40px 20px; 
-    
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column; 
-    gap: 10px;
+@import url('./theme.css');
+@import url('https://fonts.googleapis.com/css2?family=Jaini&display=swap');
 
-    
-    background-color: #0b0909;
-    background-image: url('/assets/images/footer.svg');
-    background-size: cover;
-    background-position: center top;
-    background-repeat: no-repeat;
-    
-
-    border-top: 2px solid #5e3a03; 
-    box-shadow: 0px -10px 40px rgba(0, 0, 0, 0.9); 
-    
-    position: relative; 
+/* Футер: золота лінія зверху, логотип ліворуч, навігація, юридичні посилання праворуч */
+.site-footer {
+    position: relative;
     z-index: 5;
+    width: 100%;
+    font-family: 'Jaini', 'Kurale', system-ui;
+    background: var(--bg-deep);
+    border-top: 2px solid var(--gold);
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
 }
 
-.footer-text {
-    font-family: 'Jaini', system-ui; 
-    font-style: normal;
-    font-weight: 400;
-    font-size: 20px; 
-    line-height: 1.5;
-    color: #888888;
+.footer-inner {
+    display: flex;
+    align-items: center;
+    gap: 36px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 22px 24px;
+}
+
+.footer-logo {
+    display: flex;
+    flex: none;
+    transition: transform 0.2s ease;
+}
+.footer-logo:hover {
+    transform: scale(1.08);
+}
+
+.footer-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px 30px;
+}
+
+.footer-legal {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-left: auto;
+}
+
+.footer-link {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 22px;
+    letter-spacing: 0.5px;
+    transition: color 0.2s ease;
+}
+.footer-link:hover {
+    color: var(--gold);
+}
+.footer-link:focus-visible,
+.footer-logo:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+}
+
+.footer-copy {
+    margin: 0;
+    padding: 0 24px 18px;
     text-align: center;
+    font-size: 16px;
     letter-spacing: 1px;
+    color: rgba(217, 195, 165, 0.55);
 }
 
-.footer-text strong {
-    color: #ffc400;
-    font-weight: normal;
+@media (max-width: 760px) {
+    .footer-inner {
+        flex-direction: column;
+        gap: 18px;
+        padding: 24px 16px 16px;
+    }
+    .footer-nav {
+        justify-content: center;
+        gap: 10px 22px;
+    }
+    .footer-legal {
+        margin-left: 0;
+    }
+    .footer-link {
+        font-size: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .footer-logo,
+    .footer-link {
+        transition: none;
+    }
 }
