@@ -1,0 +1,202 @@
+@import url('https://fonts.googleapis.com/css2?family=Jaini&family=Kurale&display=swap');
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 30px;
+    position: relative; /* Важливо для z-index */
+    z-index: 20;
+}
+
+.logo {
+    width: 30px;
+    height: 30px;
+    transform: translateY(2px) translateX(-35px);
+}
+
+.profile {
+    width: 50px;
+    height: 50px;
+    transform: translateY(14px) translateX(35px);
+}
+.profile-pic{
+    width: 24px;
+}
+
+.upper-header {
+    background-image: url('/assets/images/header_upper_bg.svg');
+    background-size: cover;
+    background-repeat: no-repeat;
+    height: 20px;
+    width: 436px;
+}
+
+.main-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+    background-image: url('/assets/images/header_bg.svg');
+    background-size: cover;
+    background-repeat: no-repeat;
+    width: 600px;
+    height: 38px;
+    z-index: 3;
+}
+
+.logo-link {
+    position: absolute;
+    left: 60px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+}
+
+.right-section {
+    position: absolute;
+    right: 40px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+}
+
+nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 60px;
+}
+
+.nav-item {
+    white-space: nowrap;
+    color: white;
+    text-decoration: none;
+    font-size: 16px;
+    font-family: "Jaini", "Kurale", system-ui;
+    font-weight: 400;
+    font-style: normal;
+    transition: 0.2s;
+    
+}
+
+.nav-uk {
+    gap: 45px; 
+    margin-right:20px;
+}
+
+.nav-uk .nav-item {
+    font-size: 14px; 
+}
+
+.nav-item:hover {
+    transform: scale(1.1);
+    color: #ffc400;
+    transition: 0.2s;
+}
+
+.candles {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: absolute;
+    flex-direction: row;
+    gap: 120px;
+    top: 20px;
+    z-index: 2;
+}
+.candle{
+
+    width: 20px;
+
+}
+
+.chains {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: absolute;
+    flex-direction: row;
+    
+    z-index: -1; 
+    top:-9px;
+    width: 544px;
+    height: 90px;
+}
+
+/* --- ВИПАДАЮЧИЙ СПИСОК МОВИ (ПО КЛІКУ) --- */
+
+.language-dropdown-container {
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    user-select: none; 
+}
+
+.language-dropdown-menu {
+    position: absolute;
+    top: 50%; 
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex; 
+    flex-direction: column;
+    min-width: 30px;
+    padding: 10px;
+    margin-top: 15px; 
+    height: 160px;
+    
+    background-image: url('/assets/images/language-bg.png'); 
+    background-size: cover;
+    background-position: center;
+    
+    z-index: 100;
+}
+
+.language-dropdown-menu::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    border-radius: inherit;
+    z-index: -1;
+}
+
+.language-option {
+    color: #fbda02;
+    padding: 10px 15px;
+    text-align: center;
+    font-family: inherit;
+    font-size: 18px;
+    transition: 0.2s;
+    position: relative; 
+    z-index: 1;
+    border-radius: 4px;
+}
+
+.language-option:hover {
+    color: #ffffff; 
+    text-shadow: 0px 1px 1px black;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translate(-50%, -10px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (max-width: 1200px) {
+    nav {
+        gap: 15px;
+    }
+    .nav-uk {
+        gap: 10px;
+    }
+    .nav-item {
+        font-size: 18px;
+    }
+    .nav-uk .nav-item {
+        font-size: 16px;
+    }
+}

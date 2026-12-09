@@ -1,0 +1,362 @@
+@import url('https://fonts.googleapis.com/css2?family=Jaini&display=swap');
+
+/* Усі класи з префіксом pf- , щоб не конфліктувати з іншими сторінками */
+:root {
+    --pf-bg: #1a0b0b;
+    --pf-card: #330a0a;
+    --pf-inner: #220704;
+    --pf-gold: #ffb02e;
+    --pf-red: #ab2c24;
+    --pf-pen-bg: #8b3a2a;
+    --pf-muted: #b79a8f;
+}
+
+.pf-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: var(--pf-bg);
+    color: #fff;
+    font-family: "Jaini", system-ui, sans-serif;
+}
+
+.pf-page *, .pf-page *::before, .pf-page *::after { box-sizing: border-box; }
+.pf-page button { font-family: inherit; }
+
+.pf-container {
+    flex: 1;
+    width: 100%;
+    max-width: 1440px;
+    margin: 140px auto 60px;
+    padding: 0 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+/* ---------- Сітка ---------- */
+.pf-top-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 466px) 1fr;
+    gap: 40px;
+    align-items: start;
+}
+.pf-left-col { display: flex; flex-direction: column; gap: 40px; }
+
+.pf-card {
+    background: var(--pf-card);
+    border-radius: 16px;
+    padding: 24px;
+}
+.pf-card-title {
+    font-size: 24px;
+    font-weight: 400;
+    color: var(--pf-gold);
+    margin-bottom: 20px;
+    line-height: 1.1;
+}
+
+/* ---------- Рядки Account / Profile ---------- */
+.pf-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.pf-row-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.pf-google-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 3px solid #a31515;
+    color: #a31515;
+    font-size: 20px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.pf-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.pf-row-label { font-size: 15px; color: #fff; }
+.pf-row-value {
+    font-size: 15px;
+    color: var(--pf-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pf-row-input {
+    background: var(--pf-inner);
+    border: 1px solid var(--pf-gold);
+    border-radius: 6px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    padding: 4px 8px;
+    width: 100%;
+}
+.pf-row-input:focus { outline: none; box-shadow: 0 0 0 2px rgba(255, 176, 46, 0.25); }
+
+.pf-pen {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--pf-pen-bg);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s, background 0.15s;
+}
+.pf-pen:hover { background: #a84a35; transform: scale(1.15); }
+.pf-pen:focus-visible { outline: 2px solid var(--pf-gold); outline-offset: 2px; }
+
+/* ---------- Кнопки ---------- */
+.pf-btn-outline {
+    background: transparent;
+    border: 1px solid var(--pf-gold);
+    color: var(--pf-gold);
+    border-radius: 10px;
+    padding: 6px 0;
+    width: 146px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.pf-btn-outline:hover { background: rgba(255, 176, 46, 0.12); }
+.pf-center-btn { display: block; margin: 28px auto 0; }
+
+.pf-btn-big {
+    background: transparent;
+    border: 1px solid var(--pf-gold);
+    color: var(--pf-gold);
+    border-radius: 10px;
+    height: 54px;
+    padding: 0 36px;
+    font-size: 22px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.pf-btn-big:hover { background: rgba(255, 176, 46, 0.12); }
+
+/* ---------- Столи ---------- */
+.pf-tables-card { display: flex; flex-direction: column; min-height: 602px; }
+.pf-tables-box {
+    flex: 1;
+    min-height: 434px;
+    border: 1px solid var(--pf-gold);
+    border-radius: 16px;
+    background: var(--pf-inner);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.pf-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--pf-gold); }
+.pf-tab {
+    height: 55px;
+    border: none;
+    background: var(--pf-card);
+    color: #fff;
+    font-size: 17px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.pf-tab:hover { background: #4a1210; }
+.pf-tab.active { background: var(--pf-red); }
+.pf-tab:focus-visible { outline: 2px solid var(--pf-gold); outline-offset: -4px; }
+
+.pf-rooms-list { flex: 1; overflow-y: auto; }
+
+.pf-room {
+    position: relative;
+    height: 74px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 20px 6px;
+    background-color: #3a1a12;
+    background-size: cover;
+    background-position: center;
+}
+.pf-room::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 40%, rgba(0, 0, 0, 0.45) 40%);
+}
+.pf-room > * { position: relative; }
+.pf-room-name { font-size: 22px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+
+.pf-tables-btn { align-self: center; margin-top: 24px; min-width: 215px; }
+
+/* ---------- Персонажі ---------- */
+.pf-characters-box {
+    min-height: 216px;
+    border: 1px solid var(--pf-gold);
+    border-radius: 16px;
+    background: var(--pf-inner);
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+}
+.pf-char {
+    position: relative;
+    width: 196px;
+    min-height: 214px;
+    background-color: #2a2420;
+    background-size: cover;
+    background-position: center top;
+    display: flex;
+    align-items: flex-end;
+}
+.pf-char-footer {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 14px 10px 12px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
+}
+.pf-char-name { font-size: 22px; color: #fff; }
+
+/* ---------- Видалення акаунта ---------- */
+.pf-delete {
+    align-self: center;
+    background: none;
+    border: none;
+    color: var(--pf-red);
+    font-size: 24px;
+    cursor: pointer;
+    padding: 4px 12px;
+}
+.pf-delete:hover { color: #d93a30; }
+
+/* ---------- Модалка ---------- */
+.pf-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(26, 11, 11, 0.75);
+    backdrop-filter: blur(6px);
+    padding: 20px;
+}
+.pf-modal {
+    width: 100%;
+    max-width: 527px;
+    max-height: 100%;
+    overflow-y: auto;
+    background: var(--pf-card);
+    border: 1px solid var(--pf-gold);
+    border-radius: 24px;
+    padding: 36px 44px 40px;
+    display: flex;
+    flex-direction: column;
+}
+.pf-modal-title { text-align: center; font-size: 30px; font-weight: 400; margin-bottom: 18px; }
+.pf-modal-label { font-size: 13px; margin-bottom: 4px; display: block; }
+
+.pf-modal-input {
+    width: 100%;
+    height: 48px;
+    background: var(--pf-inner);
+    border: 1px solid var(--pf-gold);
+    border-radius: 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 18px;
+    padding: 0 10px;
+    margin-bottom: 24px;
+}
+.pf-modal-input::placeholder { color: #7a2a1a; }
+.pf-modal-input:focus { outline: none; box-shadow: 0 0 0 2px rgba(255, 176, 46, 0.25); }
+
+.pf-dropzone {
+    height: 400px;
+    background: var(--pf-inner) center / cover no-repeat;
+    border: 1px solid var(--pf-gold);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 24px;
+    transition: box-shadow 0.2s;
+}
+.pf-dropzone.drag-over { box-shadow: 0 0 0 3px rgba(255, 176, 46, 0.4); }
+.pf-dropzone-text { font-size: 22px; color: #7a2a1a; }
+.pf-upload-btn {
+    width: 203px;
+    height: 30px;
+    background: #55300a;
+    border: none;
+    border-radius: 4px;
+    color: var(--pf-gold);
+    font-size: 14px;
+    cursor: pointer;
+}
+.pf-upload-btn:hover { background: #6d3f0d; }
+
+.pf-toggle-row { display: flex; align-items: center; gap: 14px; margin-bottom: 44px; }
+.pf-toggle-label { font-size: 17px; margin: 0; }
+.pf-toggle {
+    position: relative;
+    width: 42px;
+    height: 16px;
+    border: none;
+    border-radius: 8px;
+    background: #2a1410;
+    cursor: pointer;
+}
+.pf-toggle-knob {
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #8b2a14;
+    transition: transform 0.2s, background 0.2s;
+}
+.pf-toggle.on .pf-toggle-knob { transform: translateX(26px); background: var(--pf-gold); }
+.pf-toggle:focus-visible { outline: 2px solid var(--pf-gold); outline-offset: 3px; }
+
+.pf-modal .pf-btn-big { width: calc(100% - 80px); height: 64px; align-self: center; font-size: 26px; }
+
+/* ---------- Адаптив ---------- */
+@media (max-width: 960px) {
+    .pf-container { padding: 0 20px; margin-top: 120px; }
+    .pf-top-grid { grid-template-columns: 1fr; }
+    .pf-tables-card { min-height: 0; }
+    .pf-tables-box { min-height: 320px; }
+}
+
+@media (max-width: 520px) {
+    .pf-modal { padding: 28px 20px; }
+    .pf-dropzone { height: 280px; }
+    .pf-modal .pf-btn-big { width: 100%; }
+    .pf-char { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pf-page * { transition: none !important; }
+}
