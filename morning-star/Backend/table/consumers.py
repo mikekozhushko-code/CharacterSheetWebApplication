@@ -373,6 +373,7 @@ class TableConsumer(AsyncWebsocketConsumer):
             grid_size    = grid.get('size', 60),
             grid_color   = grid.get('color', 'rgba(255,255,255,0.08)'),
             grid_type    = grid.get('type', 'square'),
+            **({'background': (grid.get('background') or '')[:500]} if 'background' in grid else {}),
         )
 
     # ── Broadcast ─────────────────────────────────────────────────────────────
@@ -446,6 +447,7 @@ class TableConsumer(AsyncWebsocketConsumer):
                     'size':    active.grid_size,
                     'color':   active.grid_color,
                     'type':    active.grid_type,
+                    'background': active.background,
                 } if active else None,
             }
         except GameSession.DoesNotExist:
@@ -495,6 +497,7 @@ class TableConsumer(AsyncWebsocketConsumer):
             'size':    scene.grid_size,
             'color':   scene.grid_color,
             'type':    scene.grid_type,
+            'background': scene.background,
         }
 
     @database_sync_to_async

@@ -1,0 +1,733 @@
+@import url('./theme.css');
+@import url('https://fonts.googleapis.com/css2?family=Jaini&display=swap');
+
+.rm-page {
+    --rm-btn: #f3c45e;
+    --rm-red: #e0343a;
+    --rm-fill: rgba(26, 13, 3, 0.97);
+
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #120a04;              /* фото замінено полотном із сіткою */
+    font-family: "Jaini", system-ui, sans-serif;
+    color: var(--text);
+}
+.rm-page *, .rm-page *::before, .rm-page *::after { box-sizing: border-box; }
+.rm-page button, .rm-page input, .rm-page select, .rm-page textarea { font-family: inherit; }
+.rm-page h2, .rm-page h3, .rm-page h4, .rm-page h5, .rm-page p { margin: 0; font-weight: 400; }
+
+/* ===== Сцена 1920×… що масштабується під вікно ===== */
+.rm-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(100vw / var(--s));
+    height: calc(100vh / var(--s));
+    transform: scale(var(--s));
+    transform-origin: 0 0;
+}
+
+/* ===================================================================
+   ПОЛОТНО: сітка, мапа, токени, туман
+   =================================================================== */
+.rm-viewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    background-color: #120a04;
+    /* м'яка нескінченна сітка поза полем */
+    background-image:
+        linear-gradient(to right, rgba(255, 177, 0, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 177, 0, 0.07) 1px, transparent 1px);
+}
+.rm-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.rm-board {
+    position: relative;
+    background: #1d120a;
+    box-shadow: 0 0 0 2px var(--line-soft), 0 0 80px rgba(0, 0, 0, 0.8);
+}
+.rm-map { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.rm-grid, .rm-fog { position: absolute; inset: 0; pointer-events: none; }
+.rm-measure { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.rm-measure line { stroke: var(--gold); stroke-linecap: round; }
+.rm-measure circle { fill: var(--gold); }
+.rm-measure text { fill: #fff; stroke: #000; stroke-width: 4px; paint-order: stroke; font-family: "Jaini", system-ui; }
+
+/* ---- Токени ---- */
+.rm-token { position: absolute; touch-action: none; cursor: grab; }
+.rm-token.locked { cursor: default; }
+.rm-token-body {
+    position: absolute;
+    inset: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 3px solid var(--line);
+    background: #2a1a10 center / cover no-repeat;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+    line-height: 1;
+}
+.rm-token.npc .rm-token-body { border-color: var(--rm-red); }
+.rm-token.prop .rm-token-body { border-color: #8a6a3a; border-radius: 16%; }
+.rm-token.sel .rm-token-body { box-shadow: 0 0 0 3px #fff, 0 0 18px 4px rgba(255, 177, 0, 0.7); }
+.rm-token.hidden { opacity: 0.45; }
+.rm-token.hidden .rm-token-body { border-style: dashed; }
+.rm-token.down .rm-token-body { filter: grayscale(1) brightness(0.7); }
+.rm-token-hp {
+    position: absolute; left: 8%; width: 84%; bottom: -3px; height: 6px;
+    background: rgba(0, 0, 0, 0.75); border-radius: 3px; overflow: hidden;
+}
+.rm-token-hp i { display: block; height: 100%; }
+.rm-token-conds {
+    position: absolute; top: -2px; right: -2px;
+    display: flex; gap: 1px; padding: 0 3px;
+    background: rgba(0, 0, 0, 0.7); border-radius: 10px;
+    line-height: 1.3;
+}
+.rm-token-name {
+    display: none;
+    position: absolute; left: 50%; top: 100%;
+    transform: translate(-50%, 8px);
+    padding: 1px 12px;
+    background: #fff; color: #2a1300;
+    border: 1px solid var(--gold); border-radius: 6px;
+    white-space: nowrap; pointer-events: none; z-index: 3;
+}
+.rm-token:hover .rm-token-name, .rm-token.sel .rm-token-name { display: block; }
+
+/* ===================================================================
+   ПАНЕЛІ КЕРУВАННЯ
+   =================================================================== */
+.rm-modebar {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 6; display: flex; align-items: center; gap: 6px;
+    padding: 6px 10px;
+    background: rgba(26, 13, 3, 0.92);
+    border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.rm-mode {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 34px; height: 34px; padding: 0 8px;
+    color: var(--text); background: var(--panel-dark);
+    border: 1px solid var(--line-soft); border-radius: 6px;
+    font-size: 17px; cursor: pointer;
+}
+.rm-mode.wide { padding: 0 12px; }
+.rm-mode:hover { border-color: var(--gold); }
+.rm-mode.on { background: var(--gold); border-color: var(--gold); color: #2a1300; }
+.rm-sep { width: 1px; height: 22px; background: var(--line-soft); margin: 0 4px; }
+.rm-zoom { min-width: 48px; text-align: center; font-size: 17px; color: var(--muted); }
+
+.rm-toast {
+    position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
+    z-index: 50; padding: 8px 22px;
+    background: var(--bg-deep); color: var(--gold);
+    border: 1px solid var(--gold); border-radius: 8px;
+    font-size: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    animation: rm-pop 0.2s ease;
+}
+.rm-warning {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+    z-index: 49; padding: 4px 16px;
+    background: rgba(120, 20, 20, 0.95); border: 1px solid var(--rm-red); border-radius: 8px;
+    font-size: 16px;
+}
+@keyframes rm-pop { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---- Меню виділеного токена ---- */
+.rm-token-menu {
+    position: absolute; z-index: 7; transform: translate(-50%, -100%);
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 8px;
+    background: var(--rm-fill); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.rm-token-menu-name { max-width: 150px; margin-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 400; }
+
+/* ---- Спільні елементи форм ---- */
+.rm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 32px; padding: 3px 12px;
+    color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px;
+    font-size: 17px; cursor: pointer; white-space: nowrap;
+    transition: filter 0.12s, background 0.12s;
+}
+.rm-btn:hover { filter: brightness(1.2); }
+.rm-btn.primary { background: var(--gold); border-color: var(--gold); color: #2a1300; }
+.rm-btn.danger { border-color: var(--rm-red); color: #ff8a84; }
+.rm-btn.good { border-color: #6fbf73; color: #9be39f; }
+.rm-btn.on { background: var(--gold); border-color: var(--gold); color: #2a1300; }
+.rm-btn.sq { min-width: 34px; padding: 3px 0; }
+.rm-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 30px; height: 30px; padding: 0 6px;
+    color: var(--text); background: var(--panel-dark);
+    border: 1px solid var(--line-soft); border-radius: 6px;
+    font-size: 16px; cursor: pointer;
+}
+.rm-icon-btn:hover { border-color: var(--gold); color: var(--gold); }
+.rm-icon-btn.danger:hover { border-color: var(--rm-red); color: #ff8a84; }
+.rm-btn:focus-visible, .rm-icon-btn:focus-visible, .rm-chip:focus-visible, .rm-prop:focus-visible,
+.rm-mode:focus-visible, .rm-input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rm-x {
+    width: 30px; height: 30px; padding: 0; flex: none;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    font-size: 22px; line-height: 1; cursor: pointer;
+}
+.rm-x:hover { background: var(--gold); color: #2a1300; }
+
+.rm-input {
+    width: 100%; min-width: 0; height: 32px; padding: 2px 10px;
+    color: var(--text); background: var(--panel-dark);
+    border: 1px solid var(--line-soft); border-radius: 6px;
+    font-size: 17px; outline: none;
+}
+.rm-input:focus { border-color: var(--gold); }
+.rm-input.sm { width: 76px; flex: none; }
+.rm-input option { background: #3d1509; color: #fff; }
+.rm-textarea { height: 220px; padding: 8px 10px; resize: vertical; line-height: 1.35; }
+.rm-textarea.sm { height: 80px; }
+.rm-page input[type="range"] { width: 100%; accent-color: var(--gold); }
+.rm-page input[type="checkbox"] { accent-color: var(--gold); width: 16px; height: 16px; }
+.rm-check { display: flex; align-items: center; gap: 8px; font-size: 17px; cursor: pointer; }
+.rm-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; font-size: 15px; color: var(--muted); }
+.rm-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.rm-row.between { justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.rm-hint { font-size: 15px; color: var(--muted); line-height: 1.3; }
+.rm-muted { font-size: 15px; color: var(--muted); white-space: nowrap; }
+.rm-empty { padding: 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line-soft); border-radius: 8px; font-size: 16px; }
+.rm-disabled { opacity: 0.45; pointer-events: none; display: flex; flex-direction: column; gap: 10px; }
+.rm-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-soft); cursor: pointer; }
+.rm-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--gold); }
+
+/* ===================================================================
+   ВИЇЖДЖАЮЧА ПАНЕЛЬ ІНСТРУМЕНТА
+   =================================================================== */
+.rm-drawer {
+    position: absolute; left: 50%; bottom: 176px; transform: translateX(-50%);
+    z-index: 8; width: 900px; max-width: calc(100% - 40px);
+    max-height: min(480px, calc(100vh / var(--s) - 330px));
+    display: flex; flex-direction: column;
+    background: var(--rm-fill);
+    border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+    animation: rm-up 0.18s ease;
+}
+@keyframes rm-up { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.rm-drawer-head, .rm-editor-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px; background: var(--header);
+    border-bottom: 1px solid var(--line-soft); border-radius: 12px 12px 0 0;
+}
+.rm-drawer-head h3 { font-size: 26px; color: var(--gold); }
+.rm-drawer-body { padding: 14px 16px 16px; overflow-y: auto; }
+.rm-drawer-body h4 { font-size: 22px; color: var(--text); margin-bottom: 8px; }
+.rm-drawer-body h5 { font-size: 18px; color: var(--gold); margin: 10px 0 6px; }
+.rm-cols { display: flex; gap: 24px; align-items: flex-start; }
+.rm-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.rm-col.wide { flex: 1.35; }
+.rm-drawer-body, .rm-editor-body, .rm-init-list { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+.rm-map-thumb {
+    height: 120px; display: grid; place-items: center;
+    background: #1d120a center / cover no-repeat;
+    border: 1px solid var(--line-soft); border-radius: 8px; color: var(--muted);
+}
+.rm-thumbs { display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 6px; }
+.rm-thumb { width: 56px; height: 56px; padding: 0; background: #1d120a center / cover no-repeat; border: 1px solid var(--line-soft); border-radius: 8px; cursor: pointer; }
+.rm-thumb:hover { border-color: var(--gold); }
+
+.rm-prop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rm-prop-grid.two { grid-template-columns: repeat(2, 1fr); }
+.rm-prop {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 4px; color: var(--text);
+    background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 8px;
+    font-size: 16px; cursor: pointer;
+}
+.rm-prop span { font-size: 28px; line-height: 1.1; }
+.rm-prop small { font-size: 13px; color: var(--muted); }
+.rm-prop:hover { border-color: var(--gold); background: var(--panel); }
+
+.rm-scene-list, .rm-actor-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.rm-scene, .rm-actor-row {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.rm-scene.on { border-color: var(--gold); background: var(--panel); }
+.rm-scene-thumb {
+    position: relative; width: 56px; height: 40px; flex: none; padding: 0; overflow: hidden;
+    background: #1d120a center / cover no-repeat; border: 1px solid var(--line-soft); border-radius: 6px; cursor: pointer;
+}
+.rm-scene-grid {
+    position: absolute; inset: 0; opacity: 0.5;
+    background-size: 10px 10px;
+    background-image: linear-gradient(to right, var(--gold) 1px, transparent 1px), linear-gradient(to bottom, var(--gold) 1px, transparent 1px);
+}
+.rm-mini {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    border-radius: 50%; border: 2px solid var(--line);
+    background: #2a1a10 center / cover no-repeat; line-height: 1;
+}
+.rm-actor-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 19px; line-height: 1.1; }
+.rm-actor-name small, .rm-link small, .rm-result small { font-size: 13px; color: var(--muted); }
+.rm-link { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--text); text-decoration: none; font-size: 18px; }
+.rm-link small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-link:hover { color: var(--gold); }
+.rm-result {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 10px; color: var(--text); text-decoration: none; text-align: left;
+    background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 8px;
+    font-size: 18px; cursor: pointer;
+}
+.rm-result:hover { border-color: var(--gold); }
+
+/* ===================================================================
+   РЕДАКТОР ГРАВЦЯ / СТВОРІННЯ
+   =================================================================== */
+.rm-editor {
+    position: absolute; left: 190px; top: 100px; z-index: 9;
+    width: 480px; max-height: min(700px, calc(100vh / var(--s) - 280px));
+    display: flex; flex-direction: column;
+    background: var(--rm-fill); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.7);
+    animation: rm-fade 0.18s ease;
+}
+@keyframes rm-fade { from { opacity: 0; } to { opacity: 1; } }
+.rm-editor-head { justify-content: flex-start; }
+.rm-editor-name { flex: 1; height: 38px; font-size: 24px; }
+.rm-editor-body { padding: 8px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.rm-editor-foot { display: flex; gap: 8px; justify-content: space-between; padding: 10px 16px; border-top: 1px solid var(--line-soft); }
+.rm-sec { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(245, 165, 15, 0.18); }
+.rm-sec:last-child { border-bottom: 0; }
+.rm-sec h5 { font-size: 20px; color: var(--gold); }
+.rm-hp-line { display: flex; align-items: center; gap: 12px; font-size: 22px; }
+.rm-hp-bar { flex: 1; height: 12px; background: rgba(0, 0, 0, 0.6); border: 1px solid var(--line-soft); border-radius: 6px; overflow: hidden; }
+.rm-hp-bar i { display: block; height: 100%; transition: width 0.2s; }
+.rm-saves { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 10px; background: var(--panel-dark); border-radius: 8px; font-size: 17px; }
+.rm-saves span { display: inline-flex; align-items: center; gap: 4px; }
+.rm-saves em { font-style: normal; }
+.rm-saves em.ok { color: #9be39f; } .rm-saves em.bad { color: #ff8a84; }
+.rm-pip { width: 18px; height: 18px; padding: 0; border-radius: 50%; background: transparent; border: 2px solid var(--line); cursor: pointer; }
+.rm-pip.ok.on { background: #6fbf73; border-color: #6fbf73; }
+.rm-pip.bad.on { background: var(--rm-red); border-color: var(--rm-red); }
+.rm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px;
+    color: var(--text); background: var(--panel-dark);
+    border: 1px solid var(--line-soft); border-radius: 999px;
+    font-size: 16px; cursor: pointer;
+}
+.rm-chip:hover { border-color: var(--gold); }
+.rm-chip.on { background: rgba(224, 52, 58, 0.3); border-color: var(--rm-red); }
+.rm-chip.buff:hover { border-color: #6fbf73; } .rm-chip.debuff:hover { border-color: var(--rm-red); }
+.rm-effects { display: flex; flex-direction: column; gap: 6px; }
+.rm-effect { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 8px; font-size: 18px; }
+.rm-effect span { flex: 1; }
+.rm-effect small { color: var(--muted); font-size: 14px; }
+.rm-effect.buff { border-left: 3px solid #6fbf73; } .rm-effect.debuff { border-left: 3px solid var(--rm-red); }
+
+/* ===================================================================
+   ІНІЦІАТИВА (права панель)
+   =================================================================== */
+.rm-init { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.rm-init-top { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; }
+.rm-init-top h3 { font-size: 26px; }
+.rm-round { font-size: 17px; color: var(--gold); }
+.rm-init-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+.rm-init-row {
+    display: flex; align-items: center; gap: 4px; padding: 3px 4px;
+    background: rgba(0, 0, 0, 0.45); border: 1px solid transparent; border-left: 3px solid var(--line); border-radius: 8px;
+}
+.rm-init-row.npc { border-left-color: var(--rm-red); }
+.rm-init-row.turn { border-color: var(--gold); background: rgba(255, 177, 0, 0.2); }
+.rm-init-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0; color: var(--text); background: none; border: 0; text-align: left; font-size: 17px; cursor: pointer; }
+.rm-init-who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-init-val { width: 44px; height: 28px; padding: 0 4px; text-align: center; color: var(--text); background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 6px; font-size: 17px; }
+.rm-init-ctl { display: flex; gap: 6px; justify-content: center; }
+.rm-init-ctl .rm-btn { flex: 1; }
+
+/* ===================================================================
+   Return To Site
+   =================================================================== */
+.rm-sign-wrap { position: absolute; left: 84px; top: 0; z-index: 5; }
+.rm-sign {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    width: 141px;
+    height: 80px;
+    padding: 32px 14px 0 38px;
+    color: #fff;
+    font-size: 16px;
+    text-decoration: none;
+    white-space: nowrap;
+    background: url('/assets/ui_elements/sign.png') 0 0 / 100% 100% no-repeat;
+    transition: filter 0.15s;
+}
+.rm-sign:hover { filter: brightness(1.15); }
+.rm-sign:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ===================================================================
+   Ліва панель гравців (Texture2.svg, 173×681)
+   =================================================================== */
+.rm-players {
+    position: absolute; left: -32px; top: 100px; z-index: 4;
+    width: 173px; height: 681px;
+    background: url('/assets/images/Texture2.svg') 0 0 / 100% 100% no-repeat;
+}
+.rm-players-body { position: absolute; left: 32px; top: 42px; width: 93px; height: 580px; }
+.rm-players-title {
+    position: absolute; left: 0; top: 10px; z-index: 2;
+    padding: 0 6px 0 7px; background: rgba(0, 0, 0, 0.85);
+    font-size: 30px; font-weight: 400; line-height: 38px;
+}
+.rm-players-list { padding: 68px 10px 0; display: flex; flex-direction: column; gap: 10px; }
+.rm-player { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 68px; }
+.rm-avatar {
+    position: relative; z-index: 2; width: 68px; height: 68px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 2px solid #c9922a;
+    background: #2a1a10 center / cover no-repeat; cursor: pointer;
+}
+.rm-avatar.on { border-color: #fff; box-shadow: 0 0 0 2px var(--gold); }
+.rm-avatar-icon { font-size: 34px; line-height: 1; }
+.rm-avatar:focus-visible { outline: 2px solid var(--rm-red); outline-offset: 2px; }
+/* Табличка ніку — білого кольору */
+.rm-avatar-name {
+    position: absolute; left: 52px; top: 0; z-index: 3;
+    padding: 2px 26px;
+    color: #2a1300; background: #fff;
+    border: 1px solid #c9922a; border-radius: 6px;
+    font-size: 14px; line-height: 20px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.rm-avatar:hover .rm-avatar-name, .rm-avatar:focus-visible .rm-avatar-name { opacity: 1; }
+.rm-pl-hp { width: 68px; height: 6px; background: rgba(0, 0, 0, 0.7); border-radius: 3px; overflow: hidden; }
+.rm-pl-hp i { display: block; height: 100%; }
+.rm-pl-status { display: flex; gap: 2px; font-size: 13px; line-height: 1; }
+
+.rm-players-tabs { position: absolute; left: 42px; top: -4px; display: flex; gap: 15px; z-index: 4; }
+.rm-tab {
+    position: relative; width: 27px; height: 29px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 6px 6px 0 0; cursor: pointer;
+}
+.rm-tab-gear { background: #f5a623; }
+.rm-tab-add { background: #f2d29b; }
+.rm-tab:hover { filter: brightness(1.1); }
+.rm-tab.on { box-shadow: 0 0 0 2px #fff; }
+.rm-tab:focus-visible { outline: 2px solid var(--rm-red); outline-offset: 1px; }
+.rm-copied {
+    position: absolute; top: 34px; left: 0; padding: 2px 8px;
+    border-radius: 6px; background: rgba(0, 0, 0, 0.8);
+    color: #fff; font-size: 13px; white-space: nowrap;
+}
+
+/* ===================================================================
+   Права панель (Texture3.svg, 258×681) — тут тепер ініціатива.
+   Якщо вміст виходить за межі дерев'яної рамки, підкрутіть ці 4 змінні.
+   =================================================================== */
+.rm-side-right {
+    position: absolute; right: 0; top: 100px; z-index: 4;
+    width: 258px; height: 681px;
+    background: url('/assets/images/Texture3.svg') 0 0 / 100% 100% no-repeat;
+    --rm-r-left: 46px;
+    --rm-r-top: 46px;
+    --rm-r-w: 190px;
+    --rm-r-h: 590px;
+}
+.rm-side-body {
+    position: absolute;
+    left: var(--rm-r-left); top: var(--rm-r-top);
+    width: var(--rm-r-w); height: var(--rm-r-h);
+}
+
+/* ===================================================================
+   Нижня панель (Texture1.svg, 949×161)
+   =================================================================== */
+.rm-dock {
+    position: absolute; left: 50%; bottom: 0; z-index: 4;
+    width: 949px; height: 161px;
+    transform: translateX(-50%);
+    background: url('/assets/images/Texture1.svg') 0 0 / 100% 100% no-repeat;
+}
+.rm-dock-body { position: absolute; left: 71px; width: 786px; top: 88px; bottom: 0; padding: 0 12px; }
+.rm-dock-title { font-size: 22px; font-weight: 400; color: #ffb02e; }
+.rm-dock-title small { margin-left: 10px; font-size: 16px; color: var(--muted); }
+
+.rm-toolbar { position: absolute; left: 98px; top: -19px; display: flex; gap: 29px; z-index: 3; }
+.rm-tool {
+    position: relative; width: 58px; height: 45px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid transparent; border-radius: 8px 8px 0 0;
+    background: var(--rm-btn); cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+}
+.rm-tool:hover, .rm-tool:focus-visible, .rm-tool.active { border-color: var(--rm-red); background: #f7d27c; }
+.rm-tool:focus-visible { outline: none; }
+.rm-tip {
+    position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%);
+    padding: 2px 14px; border-radius: 8px;
+    background: rgba(28, 40, 48, 0.85); color: #fff;
+    font-size: 13px; line-height: 20px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.12s;
+}
+.rm-tool:hover .rm-tip, .rm-tool:focus-visible .rm-tip { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    .rm-page * { transition: none !important; animation: none !important; }
+}
+
+/* ===================================================================
+   Morning Star: адаптація під наш GameTable (WebSocket, реальні дані)
+   =================================================================== */
+
+/* Полотно живе поза масштабованою сценою: координати миші лишаються 1:1 */
+.gt-viewport {
+    position: absolute; inset: 0; overflow: hidden;
+    background: #120a04;
+}
+.gt-splash {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #2a1606 0%, #120a04 70%);
+}
+.gt-splash-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.gt-splash-orb {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: radial-gradient(circle, var(--gold) 0%, #a06000 40%, transparent 70%);
+    box-shadow: 0 0 60px 20px rgba(255, 177, 0, 0.15);
+    animation: gt-pulse 2s ease-in-out infinite;
+}
+.gt-splash-text { font-size: 26px; color: var(--muted); letter-spacing: 2px; }
+.gt-splash-dots { display: flex; gap: 8px; }
+.gt-splash-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: gt-blink 1.2s ease-in-out infinite; }
+.gt-splash-dots span:nth-child(2) { animation-delay: 0.2s; }
+.gt-splash-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes gt-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes gt-blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+
+/* HUD поверх полотна: пропускає мишу всюди, крім самих панелей */
+.gt-hud { pointer-events: none; z-index: 20; }
+.gt-hud > * { pointer-events: auto; }
+
+/* ---- Верхня панель: інфо про сесію ---- */
+.gt-session { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; color: var(--gold); padding: 0 4px; }
+.gt-code {
+    padding: 2px 10px; font-size: 17px; letter-spacing: 3px; color: var(--gold);
+    background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 6px;
+    cursor: pointer;
+}
+.gt-code:hover { border-color: var(--gold); }
+.gt-conn { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.gt-conn.ok { background: #6fbf73; box-shadow: 0 0 6px #6fbf73; }
+.gt-conn.bad { background: var(--rm-red); box-shadow: 0 0 6px var(--rm-red); }
+.gt-dm { padding: 0 8px; font-size: 16px; color: #2a1300; background: var(--gold); border-radius: 6px; }
+
+/* Опції активного режиму (туман / стіни / олівець) під верхньою панеллю */
+.gt-modeopts {
+    position: absolute; top: 66px; left: 50%; transform: translateX(-50%);
+    z-index: 6; display: flex; align-items: center; gap: 8px;
+    padding: 5px 12px; max-width: 900px;
+    background: rgba(26, 13, 3, 0.92);
+    border: 1px solid var(--line-soft); border-radius: 10px;
+    font-size: 16px; color: var(--muted); white-space: nowrap;
+}
+.gt-modeopts input[type="range"] { width: 90px; }
+.gt-color-input { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line-soft); border-radius: 6px; background: none; cursor: pointer; }
+
+/* ---- Ліва панель гравців ---- */
+.gt-pl-empty { width: 68px; font-size: 14px; line-height: 1.2; text-align: center; color: var(--muted); }
+.rm-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+/* ---- Вкладки в правій панелі ---- */
+.gt-side-tabs { display: flex; gap: 4px; }
+.gt-side-tab {
+    flex: 1; height: 30px; padding: 0;
+    color: var(--muted); background: rgba(0, 0, 0, 0.45);
+    border: 1px solid var(--line-soft); border-radius: 6px;
+    font-size: 17px; cursor: pointer;
+}
+.gt-side-tab.on { color: #2a1300; background: var(--gold); border-color: var(--gold); }
+.rm-init-row { min-height: 32px; }
+.gt-init-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.gt-init-name.edit { cursor: text; }
+.gt-init-name-input { flex: 1; min-width: 0; height: 26px; padding: 0 4px; font-size: 16px; }
+.rm-init-row .rm-icon-btn { min-width: 24px; height: 24px; padding: 0 4px; font-size: 14px; }
+.rm-init-ctl .rm-btn { padding: 3px 6px; font-size: 16px; }
+.gt-init-form { display: flex; flex-direction: column; gap: 4px; }
+.gt-init-form .rm-row { flex-wrap: nowrap; gap: 4px; }
+
+.gt-log-entry {
+    display: flex; flex-direction: column; gap: 1px;
+    padding: 4px 8px; background: rgba(0, 0, 0, 0.45);
+    border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.gt-log-head { display: flex; justify-content: space-between; gap: 6px; font-size: 15px; color: var(--text-soft); }
+.gt-log-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-log-head small { font-size: 12px; color: var(--muted); flex: none; }
+.gt-log-res { font-size: 19px; color: var(--gold); }
+.gt-log-rolls { font-size: 13px; color: var(--muted); }
+
+/* ---- Нижня панель ---- */
+.gt-dock-sub { display: block; font-size: 15px; color: var(--muted); }
+
+/* ---- Виїжджаючі панелі ---- */
+.gt-dice-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.gt-dice-grid .rm-btn { min-height: 40px; font-size: 20px; color: var(--gold); }
+.gt-dice-grid .rm-btn:hover { background: var(--gold); color: #2a1300; filter: none; }
+.gt-panel-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 17px; color: var(--muted); }
+.gt-swatches { display: flex; gap: 6px; align-items: center; }
+.gt-swatch { width: 24px; height: 24px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line-soft); }
+.gt-swatch.on { border: 2px solid #fff; box-shadow: 0 0 0 2px var(--gold); }
+.gt-track { cursor: pointer; }
+.gt-track span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.gt-scene-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; cursor: pointer; }
+.rm-scene.on .gt-scene-name { color: var(--gold); }
+.gt-template { cursor: grab; }
+
+/* ---- Плаваючі панелі: гравець і статистика токена ---- */
+.gt-token-editor { left: auto; right: 280px; }
+.gt-stat-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.gt-stat-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gt-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 14px; color: var(--muted); }
+.gt-stat .rm-input { padding: 2px 4px; text-align: center; }
+.gt-stat .rm-input.save { height: 26px; font-size: 14px; color: var(--muted); }
+.gt-attack { display: flex; gap: 4px; align-items: center; }
+.gt-attack .rm-input:first-child { flex: 2; }
+
+/* ---- Контекстне меню ---- */
+.gt-ctx {
+    position: fixed; z-index: 9999; min-width: 220px; padding: 4px 0;
+    background: var(--rm-fill); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8); user-select: none;
+    font-family: "Jaini", system-ui, sans-serif; color: var(--text);
+}
+.gt-ctx-item { display: flex; align-items: center; gap: 10px; padding: 6px 16px; font-size: 17px; cursor: pointer; }
+.gt-ctx-item:hover { background: var(--panel); }
+.gt-ctx-item.danger { color: #ff8a84; }
+.gt-ctx-item.active { color: var(--gold); }
+.gt-ctx-item.disabled { color: var(--muted); opacity: 0.5; cursor: not-allowed; background: none; }
+.gt-ctx-item > span:first-child { width: 18px; text-align: center; }
+.gt-ctx-sep { border-top: 1px solid var(--line-soft); margin: 4px 0; }
+.gt-ctx-label { padding: 2px 12px 4px; font-size: 14px; color: var(--muted); letter-spacing: 1px; }
+.gt-ctx-conds { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 0 8px 6px; }
+.gt-ctx-conds .rm-chip { border-radius: 6px; font-size: 14px; }
+.gt-ctx-conds .rm-chip.on { background: rgba(255, 177, 0, 0.2); border-color: var(--gold); color: var(--gold); }
+
+/* Нотатки токена на всю ширину (у макеті .rm-input.sm звужує textarea) */
+.rm-textarea.sm { width: 100%; flex: auto; }
+
+/* ===================================================================
+   Нижня панель: вміст вкладок прямо в ній (замість висувних вікон).
+   Texture1_tall.svg — той самий малюнок, показано більше стійок униз.
+   =================================================================== */
+.rm-dock { height: 209px; background-image: url('/assets/images/Texture1_tall.svg'); }
+.rm-dock-body { top: 76px; padding: 8px 14px 10px; }
+.gt-dock-info { padding-top: 6px; }
+.gt-dock-panel { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.gt-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
+.gt-dock-head h3 { font-size: 22px; color: var(--gold); white-space: nowrap; }
+.gt-dock-head h3 small { margin-left: 8px; font-size: 15px; color: var(--muted); }
+.gt-dock-actions { display: flex; align-items: center; gap: 8px; }
+.gt-dock-strip {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 44px; overflow-x: auto; overflow-y: hidden;
+    padding-bottom: 4px; white-space: nowrap;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.gt-dock-strip > * { flex: none; }
+.gt-dock-strip .rm-hint { white-space: nowrap; }
+.gt-inline-field { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; color: var(--muted); }
+.gt-inline-field .rm-input.sm { width: 60px; }
+
+/* Плашки (сцени, треки) */
+.gt-chip {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 220px;
+    height: 36px; padding: 0 4px 0 12px;
+    background: var(--panel-dark); border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.gt-chip.on { background: var(--panel); border-color: var(--gold); }
+.gt-chip:hover { border-color: var(--gold); }
+.gt-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; cursor: pointer; }
+.gt-chip.on .gt-chip-name { color: var(--gold); }
+.gt-chip-input { width: 150px; height: 28px; }
+.gt-chip-x {
+    width: 24px; height: 24px; padding: 0; flex: none;
+    color: var(--muted); background: none; border: 0; border-radius: 6px;
+    font-size: 18px; line-height: 1; cursor: pointer;
+}
+.gt-chip-x:hover { color: #ff8a84; background: rgba(224, 52, 58, 0.2); }
+.gt-music-url { width: 240px; }
+
+/* Шаблони токенів у ряд */
+.gt-tpl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; cursor: grab; }
+.gt-tpl-avatar {
+    width: 44px; height: 44px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--line); border-radius: 50%;
+    background: #2a1a10 center / cover no-repeat; font-size: 20px; cursor: pointer;
+}
+.gt-tpl-avatar:hover { box-shadow: 0 0 0 2px var(--gold); }
+.gt-tpl-name { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-soft); }
+.gt-tpl-tools { position: absolute; top: -4px; right: 0; display: none; gap: 2px; }
+.gt-tpl:hover .gt-tpl-tools { display: flex; }
+.gt-tpl-tools button {
+    width: 20px; height: 20px; padding: 0; font-size: 12px; line-height: 1;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line-soft); border-radius: 50%; cursor: pointer;
+}
+.gt-tpl-tools button.danger:hover { color: #ff8a84; border-color: var(--rm-red); }
+
+/* Календар у рядок */
+.gt-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.gt-stepper-val { min-width: 34px; text-align: center; font-size: 19px; }
+.gt-cal-month { display: inline-block; min-width: 86px; }
+.gt-year-input { width: 64px; text-align: center; }
+.gt-moon { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; color: var(--gold); }
+.gt-moon-icon { font-size: 24px; }
+
+/* ===================================================================
+   Дошка росте вгору, коли вміст вкладки не влазить в один рядок.
+   Верх — справжня текстура з балкою; нижче повторюється її зріз.
+   =================================================================== */
+.rm-dock {
+    height: auto; min-height: 209px;
+    background: url('/assets/images/Texture1_tall.svg') top center / 949px 209px no-repeat;
+}
+.rm-dock::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 200px; bottom: 0; z-index: -1;
+    background: url('/assets/images/Texture1_slice.svg') top center / 949px 40px repeat-y;
+}
+.rm-dock-body {
+    position: relative; left: auto; top: auto; bottom: auto;
+    width: 786px; min-height: 133px; margin: 76px 0 0 71px;
+    max-height: min(420px, calc(100vh / var(--s) - 260px)); overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.rm-dock { isolation: isolate; }
+.gt-dock-strip { flex-wrap: wrap; overflow: visible; white-space: normal; row-gap: 8px; }
+.gt-dock-head { flex-wrap: wrap; }
+
+/* Контекстне меню живе поза масштабованою сценою — компактніші розміри */
+.gt-ctx { min-width: 200px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 3px 0; border-radius: 8px; }
+.gt-ctx-item { gap: 8px; padding: 4px 12px; font-size: 14px; }
+.gt-ctx-item > span:first-child { width: 16px; font-size: 13px; }
+.gt-ctx-sep { margin: 3px 0; }
+.gt-ctx-label { padding: 2px 12px 3px; font-size: 11px; }
+.gt-ctx-conds { gap: 2px; padding: 0 6px 5px; }
+.gt-ctx-conds .rm-chip { gap: 3px; padding: 1px 6px; font-size: 12px; }
+
+/* Права панель: невеликий відступ від лівої стійки рамки */
+.rm-side-right { --rm-r-left: 70px; --rm-r-w: 180px; --rm-r-top: 62px; --rm-r-h: 544px; }  /* стійка+тінь до x≈62; балки: верх до y≈51, низ (з тінню) від y≈615 */
+
+/* Фон сцени, який завантажує майстер (замість коричневого кольору) */
+.gt-viewport { background-position: center; background-size: cover; background-repeat: no-repeat; }
+.gt-bg-thumb { width: 52px; height: 30px; border: 1px solid var(--line-soft); border-radius: 6px; background: center / cover no-repeat; }

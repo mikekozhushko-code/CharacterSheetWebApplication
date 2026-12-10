@@ -4,6 +4,7 @@ import { authApi } from '../Api.jsx';
 import { useGameWebSocket } from '../hooks/useGameWebSocket.js';
 import { useCamera, ZOOM_MIN, ZOOM_MAX, clamp } from '../hooks/useCamera.js';
 import TokenTemplateModal from '../components/TokenTemplateModal.jsx';
+import '../styles/GameTable_style.css';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
@@ -34,7 +35,7 @@ async function fetchYouTubeTitle(videoId) {
         return data.title || videoId;
     } catch { return videoId; }
 }
-const GRID_DEFAULTS     = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square' };
+const GRID_DEFAULTS     = { enabled: true, snap: false, size: 60, color: 'rgba(255,255,255,0.08)', type: 'square', background: '' };
 const WALL_SNAP_PX      = 16;
 const CALENDAR_DEFAULTS = { year: 1490, month: 3, day: 15, hour: 8 };
 const PING_COLORS = ['#ffc400', '#64b5f6', '#81c784', '#ff8a65', '#ba68c8', '#4dd0e1', '#f06292', '#aed581'];
@@ -49,12 +50,10 @@ const MOON_PHASES = [
     { icon: '🌗', name: 'Остання чверть'},
     { icon: '🌘', name: 'Старий місяць' },
 ];
-const MOON_MARKS  = { 0: '🌑', 2: '🌓', 4: '🌕', 6: '🌗' };
 const MOON_CYCLE  = 29; // ~29.5 Earth days, fixed
 const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const MONTH_NAMES   = ['','Січень','Лютий','Березень','Квітень','Травень','Червень',
                           'Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
-const WEEK_SHORT    = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
 
 function isLeapYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
 
@@ -199,32 +198,80 @@ function normalizeWall(w) {
 const CtxItem = ({ icon, label, onClick, disabled, danger, active }) => (
     <div
         onClick={disabled ? undefined : onClick}
-        onMouseEnter={e => { if (!disabled) e.currentTarget.style.background = '#2a1f00'; }}
-        onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
-        style={{
-            padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 8,
-            fontSize: 13, cursor: disabled ? 'not-allowed' : 'pointer',
-            color: disabled ? '#555' : danger ? '#e57373' : active ? '#ffc400' : '#e0d6c8',
-        }}
+        className={`gt-ctx-item ${disabled ? 'disabled' : danger ? 'danger' : active ? 'active' : ''}`}
     >
-        <span style={{ width: 16, textAlign: 'center' }}>{icon}</span>
+        <span>{icon}</span>
         <span>{label}</span>
     </div>
 );
 
 // ─── SplashScreen ─────────────────────────────────────────────────────────────
 const SplashScreen = () => (
-    <div style={splashStyle}>
-        <div style={splashInnerStyle}>
-            <div style={splashOrbStyle} />
-            <p style={splashTitleStyle}>⚔️</p>
-            <p style={splashTextStyle}>Майстер готує наступну сцену...</p>
-            <div style={splashDotsStyle}>
-                <span style={dotStyle(0)} /><span style={dotStyle(1)} /><span style={dotStyle(2)} />
-            </div>
+    <div className="gt-splash">
+        <div className="gt-splash-inner">
+            <div className="gt-splash-orb" />
+            <p className="gt-splash-text">Майстер готує наступну сцену...</p>
+            <div className="gt-splash-dots"><span /><span /><span /></div>
         </div>
     </div>
 );
+
+// ─── HUD: масштаб сцени під вікно (як у макеті дизайнера, 1920×880) ─────────
+const DESIGN_W = 1920;
+const MIN_H    = 880;
+const calcScale = () => Math.min(window.innerWidth / DESIGN_W, window.innerHeight / MIN_H);
+const useStageScale = () => {
+    const [scale, setScale] = useState(calcScale);
+    useEffect(() => {
+        const onResize = () => setScale(calcScale());
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+    return scale;
+};
+
+// ─── HUD icons ────────────────────────────────────────────────────────────────
+const SVG_BIG = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: '#3b1608', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const SVG_SM  = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const DOCK_ICONS = {
+    scenes:   <svg {...SVG_BIG}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="M3 17l5-4 4 3 3-2 6 4" /></svg>,
+    map:      <svg {...SVG_BIG}><path d="M2 19l7-12 4 7 3-4 6 9z" fill="#3b1608" /></svg>,
+    tokens:   <svg {...SVG_BIG}><circle cx="12" cy="8" r="3.5" /><path d="M5 21c0-4 3-7 7-7s7 3 7 7" /></svg>,
+    grid:     <svg {...SVG_BIG}><rect x="3" y="3" width="18" height="18" /><path d="M9 3v18M15 3v18M3 9h18M3 15h18" /></svg>,
+    calendar: <svg {...SVG_BIG}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
+    dice:     <svg {...SVG_BIG}><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1.2" fill="#3b1608" /><circle cx="15" cy="15" r="1.2" fill="#3b1608" /><circle cx="12" cy="12" r="1.2" fill="#3b1608" /></svg>,
+    music:    <svg {...SVG_BIG}><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>,
+};
+const UI_ICONS = {
+    cursor: <svg {...SVG_SM}><path d="M5 3l14 8-6 2-2 6z" /></svg>,
+    ruler:  <svg {...SVG_SM}><path d="M3 17L17 3l4 4L7 21z" /><path d="M8 12l2 2M11 9l2 2M14 6l2 2" /></svg>,
+    cloud:  <svg {...SVG_SM}><path d="M7 15a4 4 0 010-8 5 5 0 019.5 1.5A3.5 3.5 0 0116 15z" /></svg>,
+    wall:   <svg {...SVG_SM}><rect x="3" y="5" width="18" height="14" /><path d="M3 12h18M9 5v7M15 12v7" /></svg>,
+    pencil: <svg {...SVG_SM}><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>,
+    plus:   <svg {...SVG_SM}><path d="M12 5v14M5 12h14" /></svg>,
+    minus:  <svg {...SVG_SM}><path d="M5 12h14" /></svg>,
+    fit:    <svg {...SVG_SM}><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>,
+    book:   <svg {...SVG_SM}><path d="M4 19V5a2 2 0 012-2h14v16H6a2 2 0 00-2 2z" /><path d="M4 19a2 2 0 002 2h14" /></svg>,
+    eye:    <svg {...SVG_SM}><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
+    eyeOff: <svg {...SVG_SM}><path d="M3 3l18 18" /><path d="M10.6 5.1A9.6 9.6 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 3.9M6.3 6.6A17 17 0 002 12s4 7 10 7a9.7 9.7 0 004.1-.9" /></svg>,
+};
+const AddUserIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a3a0a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="10" cy="8" r="4" />
+        <path d="M2 21c0-4 3.5-7 8-7" />
+        <path d="M18 14v6M15 17h6" />
+    </svg>
+);
+const DOCK_TOOLS = [
+    { id: 'scenes',   label: 'Сцени',          dm: true },
+    { id: 'map',      label: 'Мапи і токени',  dm: true },
+    { id: 'tokens',   label: 'Мої токени',     dm: true },
+    { id: 'grid',     label: 'Сітка і фон',    dm: true },
+    { id: 'calendar', label: 'Календар',       dm: true },
+    { id: 'dice',     label: 'Кубики' },
+    { id: 'music',    label: 'Музика' },
+];
+const hpBarColor = (p) => (p > 0.5 ? '#6fbf73' : p > 0.25 ? '#f0a030' : '#e0343a');
 
 // ─── Grid SVG ─────────────────────────────────────────────────────────────────
 const GridOverlay = React.memo(function GridOverlay({ camera, grid, viewportRef, zIndex = 0 }) {
@@ -278,6 +325,8 @@ const GridOverlay = React.memo(function GridOverlay({ camera, grid, viewportRef,
 });
 
 const gridSvgStyle = { position: 'absolute', top: 0, left: 0, pointerEvents: 'none' };
+const tokenLabelStyle   = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffb100', fontSize: '11px', textAlign: 'center', padding: '4px' };
+const resizeHandleStyle = { position: 'absolute', right: 0, bottom: 0, width: '10px', height: '10px', backgroundColor: '#ffb100', cursor: 'nwse-resize', borderRadius: '2px 0 2px 0' };
 
 // ─── Grid color helpers ────────────────────────────────────────────────────────
 const parseGridColor = (c) => {
@@ -294,117 +343,48 @@ const toRgba = (hex, alpha) => {
 };
 
 // ─── Grid settings panel ──────────────────────────────────────────────────────
-const GridSettings = ({ grid, onChange, onClose }) => (
-    <div style={gridPanelStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span style={{ color: '#ffc400', fontSize: 13, fontWeight: 'bold', letterSpacing: 1 }}>⊞ GRID</span>
-            <button style={{ background: 'none', border: 'none', color: '#666', cursor: 'pointer', fontSize: 16 }} onClick={onClose}>✕</button>
-        </div>
-        <label style={gridRowStyle}>
-            <span style={gridLabelStyle}>Показати</span>
-            <input type="checkbox" checked={grid.enabled} onChange={e => onChange({ ...grid, enabled: e.target.checked })} />
-        </label>
-        <label style={gridRowStyle}>
-            <span style={gridLabelStyle}>Прив'язка</span>
-            <input type="checkbox" checked={grid.snap} onChange={e => onChange({ ...grid, snap: e.target.checked })} />
-        </label>
-        <div style={gridRowStyle}>
-            <span style={gridLabelStyle}>Тип</span>
-            <div style={{ display: 'flex', gap: 4 }}>
+const GridSettings = ({ grid, onChange }) => {
+    const { hex, alpha } = parseGridColor(grid.color);
+    return (
+        <div className="gt-dock-strip">
+            <label className="rm-check">
+                <input type="checkbox" checked={grid.enabled} onChange={e => onChange({ ...grid, enabled: e.target.checked })} />
+                Показати
+            </label>
+            <label className="rm-check">
+                <input type="checkbox" checked={grid.snap} onChange={e => onChange({ ...grid, snap: e.target.checked })} />
+                Прив'язка
+            </label>
+            <span className="gt-swatches">
                 {['square', 'hex'].map(t => (
-                    <button key={t} onClick={() => onChange({ ...grid, type: t })} style={{
-                        background: grid.type === t ? '#835F0A' : 'transparent',
-                        border: '1px solid #5e3a03', borderRadius: 4,
-                        color: '#e0d6c8', padding: '2px 8px', fontSize: 11, cursor: 'pointer',
-                    }}>{t === 'square' ? '⊞' : '⬡'}</button>
+                    <button key={t} className={`rm-btn sq ${grid.type === t ? 'on' : ''}`} onClick={() => onChange({ ...grid, type: t })}
+                        title={t === 'square' ? 'Квадратна' : 'Шестикутна'}>
+                        {t === 'square' ? '⊞' : '⬡'}
+                    </button>
                 ))}
-            </div>
-        </div>
-        <div style={gridRowStyle}>
-            <span style={gridLabelStyle}>Розмір: {grid.size}px</span>
-            <input type="range" min="20" max="120" value={grid.size}
-                onChange={e => onChange({ ...grid, size: +e.target.value })}
-                style={{ width: 80, accentColor: '#ffc400' }} />
-        </div>
-        <div style={gridRowStyle}>
-            <span style={gridLabelStyle}>Колір</span>
-            <div style={{ display: 'flex', gap: 4 }}>
+            </span>
+            <label className="gt-inline-field">{grid.size}px
+                <input type="range" min="20" max="120" value={grid.size} style={{ width: 110 }}
+                    onChange={e => onChange({ ...grid, size: +e.target.value })} />
+            </label>
+            <span className="gt-swatches">
                 {['rgba(255,255,255,0.08)', 'rgba(255,196,0,0.15)', 'rgba(100,180,255,0.15)', 'rgba(255,255,255,0.75)', 'rgba(0,0,0,0.75)'].map(c => (
-                    <div key={c} onClick={() => onChange({ ...grid, color: c })} style={{
-                        width: 18, height: 18, borderRadius: 3, cursor: 'pointer', background: c,
-                        border: grid.color === c ? '2px solid #ffc400' : '1px solid #555',
-                    }} />
+                    <div key={c} className={`gt-swatch ${grid.color === c ? 'on' : ''}`} style={{ background: c }}
+                        onClick={() => onChange({ ...grid, color: c })} />
                 ))}
-            </div>
+                <input type="color" className="gt-color-input" value={hex} title="Свій колір"
+                    onChange={e => onChange({ ...grid, color: toRgba(e.target.value, alpha) })} />
+            </span>
+            <label className="gt-inline-field" title="Непрозорість">{Math.round(alpha * 100)}%
+                <input type="range" min="0.05" max="1" step="0.05" value={alpha} style={{ width: 90 }}
+                    onChange={e => onChange({ ...grid, color: toRgba(hex, +e.target.value) })} />
+            </label>
         </div>
-        {(() => {
-            const { hex, alpha } = parseGridColor(grid.color);
-            return (
-                <>
-                    <div style={gridRowStyle}>
-                        <span style={gridLabelStyle}>Свій колір</span>
-                        <input
-                            type="color" value={hex}
-                            onChange={e => onChange({ ...grid, color: toRgba(e.target.value, alpha) })}
-                            style={{ width: 28, height: 22, padding: 0, border: '1px solid #555', borderRadius: 4, background: 'none', cursor: 'pointer' }}
-                        />
-                    </div>
-                    <div style={gridRowStyle}>
-                        <span style={gridLabelStyle}>Непрозорість: {Math.round(alpha * 100)}%</span>
-                        <input
-                            type="range" min="0.05" max="1" step="0.05" value={alpha}
-                            onChange={e => onChange({ ...grid, color: toRgba(hex, +e.target.value) })}
-                            style={{ width: 80, accentColor: '#ffc400' }}
-                        />
-                    </div>
-                </>
-            );
-        })()}
-    </div>
-);
+    );
+};
 
-const gridPanelStyle  = { position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: '#1a1510', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, minWidth: 230, boxShadow: '0 4px 20px rgba(0,0,0,0.6)' };
-const gridRowStyle    = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 };
-const gridLabelStyle  = { fontSize: 12, color: '#aaa' };
-
-// ─── Pencil settings panel ─────────────────────────────────────────────────
+// ─── Pencil colors ─────────────────────────────────────────────────────────
 const PENCIL_COLORS = ['#ff6b35', '#ffc400', '#e74c3c', '#64b5f6', '#81c784', '#ffffff'];
-
-const PencilSettings = ({ color, width, onColorChange, onWidthChange, onClose }) => (
-    <div style={gridPanelStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span style={{ color: '#ffc400', fontSize: 13, fontWeight: 'bold', letterSpacing: 1 }}>✏️ PENCIL</span>
-            <button style={{ background: 'none', border: 'none', color: '#666', cursor: 'pointer', fontSize: 16 }} onClick={onClose}>✕</button>
-        </div>
-        <div style={gridRowStyle}>
-            <span style={gridLabelStyle}>Колір</span>
-            <div style={{ display: 'flex', gap: 4 }}>
-                {PENCIL_COLORS.map(c => (
-                    <div key={c} onClick={() => onColorChange(c)} style={{
-                        width: 18, height: 18, borderRadius: 3, cursor: 'pointer', background: c,
-                        border: color === c ? '2px solid #ffc400' : '1px solid #555',
-                    }} />
-                ))}
-            </div>
-        </div>
-        <div style={gridRowStyle}>
-            <span style={gridLabelStyle}>Свій колір</span>
-            <input
-                type="color" value={color}
-                onChange={e => onColorChange(e.target.value)}
-                style={{ width: 28, height: 22, padding: 0, border: '1px solid #555', borderRadius: 4, background: 'none', cursor: 'pointer' }}
-            />
-        </div>
-        <div style={gridRowStyle}>
-            <span style={gridLabelStyle}>Товщина: {width}px</span>
-            <input
-                type="range" min="1" max="20" value={width}
-                onChange={e => onWidthChange(+e.target.value)}
-                style={{ width: 80, accentColor: '#ffc400' }}
-            />
-        </div>
-    </div>
-);
 
 // Distance from point (px,py) to segment (ax,ay)-(bx,by) — used for eraser hit-testing
 function distToSegment(px, py, ax, ay, bx, by) {
@@ -415,137 +395,74 @@ function distToSegment(px, py, ax, ay, bx, by) {
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-// ─── Calendar panel (popup, master-only) ─────────────────────────────────────
-const calStepBtnStyle    = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 3, color: '#aaa', cursor: 'pointer', fontSize: 10, padding: '2px 6px', lineHeight: 1.4, transition: 'all 0.1s' };
-const calendarPopupStyle = { position: 'absolute', bottom: 'calc(100% + 8px)', left: 0, background: '#110e09', border: '1px solid #5e3a03', borderRadius: 8, padding: '12px 14px', zIndex: 10, width: 272, boxShadow: '0 6px 28px rgba(0,0,0,0.75)' };
+// ─── Calendar strip (master-only, lives inside the bottom dock) ──────────────
+// Moves the in-game date by day / month / year / hour with proper carry-over.
+const shiftCalendar = (cal, { days = 0, hours = 0 }) => {
+    let { year, month, day } = cal;
+    let hour = cal.hour + hours;
+    day += days + Math.floor(hour / 24);
+    hour = ((hour % 24) + 24) % 24;
+    while (day < 1) {
+        month -= 1;
+        if (month < 1) { month = 12; year = Math.max(1, year - 1); }
+        day += getDaysInMonth(month, year);
+    }
+    while (day > getDaysInMonth(month, year)) {
+        day -= getDaysInMonth(month, year);
+        month += 1;
+        if (month > 12) { month = 1; year += 1; }
+    }
+    return { ...cal, year, month, day, hour };
+};
 
-const CalendarPanel = ({ calendar, onChange, onClose }) => {
+const Stepper = ({ label, children, onPrev, onNext }) => (
+    <span className="gt-stepper" title={label}>
+        <button className="rm-icon-btn" onClick={onPrev} aria-label={`${label}: назад`}>◀</button>
+        <span className="gt-stepper-val">{children}</span>
+        <button className="rm-icon-btn" onClick={onNext} aria-label={`${label}: вперед`}>▶</button>
+    </span>
+);
+
+const CalendarStrip = ({ calendar, onChange }) => {
     const phase = getMoonPhase(calendar);
-    const daysInMonth  = getDaysInMonth(calendar.month, calendar.year);
-    const startWeekDay = totalDaysBefore(calendar.year, calendar.month) % 7; // 0=Пн … 6=Нд
 
     const [yearInput, setYearInput] = React.useState(String(calendar.year));
     React.useEffect(() => { setYearInput(String(calendar.year)); }, [calendar.year]);
 
-    const spinMonth = (delta) => {
-        const newMonth = ((calendar.month - 1 + delta) % 12 + 12) % 12 + 1;
-        const maxDay   = getDaysInMonth(newMonth, calendar.year);
-        onChange({ ...calendar, month: newMonth, day: Math.min(calendar.day, maxDay) });
-    };
-    const spinHour  = (d) => {
-        const newVal = ((calendar.hour + d) % 24 + 24) % 24;
-        onChange({ ...calendar, hour: newVal });
-    };
-    const stepYear  = (d) => onChange({ ...calendar, year: Math.max(1, calendar.year + d) });
+    const withMonth = (month, year) => ({ ...calendar, month, year, day: Math.min(calendar.day, getDaysInMonth(month, year)) });
+    const spinMonth = (delta) => onChange(withMonth(((calendar.month - 1 + delta) % 12 + 12) % 12 + 1, calendar.year));
+    const stepYear  = (d) => onChange(withMonth(calendar.month, Math.max(1, calendar.year + d)));
     const commitYear = () => {
         const v = parseInt(yearInput, 10);
-        if (!isNaN(v) && v >= 1) onChange({ ...calendar, year: v });
+        if (!isNaN(v) && v >= 1) onChange(withMonth(calendar.month, v));
         else setYearInput(String(calendar.year));
     };
 
-    const dayMark = (day) => {
-        const base  = totalDaysBefore(calendar.year, calendar.month);
-        const mDay  = ((base + day - 1) % MOON_CYCLE + MOON_CYCLE) % MOON_CYCLE;
-        const prev  = ((mDay - 1) + MOON_CYCLE) % MOON_CYCLE;
-        const phIdx = Math.floor(mDay  / MOON_CYCLE * 8);
-        const prevP = Math.floor(prev  / MOON_CYCLE * 8);
-        return phIdx !== prevP ? (MOON_MARKS[phIdx] || null) : null;
-    };
-
-    const Btn = ({ label, onClick }) => (
-        <button style={calStepBtnStyle} onClick={onClick}>{label}</button>
-    );
-
     return (
-        <div style={calendarPopupStyle}>
-            {/* ── Header ── */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span style={{ color: '#ffc400', fontSize: 11, fontWeight: 'bold', letterSpacing: 1 }}>📅 КАЛЕНДАР</span>
-                <button style={{ background: 'none', border: 'none', color: '#555', cursor: 'pointer', fontSize: 14, lineHeight: 1 }} onClick={onClose}>✕</button>
-            </div>
-
-            {/* ── Month + Year nav ── */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, marginBottom: 10 }}>
-                <Btn label="◀" onClick={() => spinMonth(-1)} />
-                <span style={{ color: '#e0d6c8', fontSize: 12, minWidth: 72, textAlign: 'center' }}>
-                    {MONTH_NAMES[calendar.month]}
-                </span>
-                <Btn label="▶" onClick={() => spinMonth(+1)} />
-
-                <span style={{ color: '#333', fontSize: 10, margin: '0 2px' }}>·</span>
-
-                <Btn label="◀" onClick={() => stepYear(-1)} />
+        <div className="gt-dock-strip">
+            <Stepper label="День" onPrev={() => onChange(shiftCalendar(calendar, { days: -1 }))} onNext={() => onChange(shiftCalendar(calendar, { days: 1 }))}>
+                {calendar.day}
+            </Stepper>
+            <Stepper label="Місяць" onPrev={() => spinMonth(-1)} onNext={() => spinMonth(1)}>
+                <span className="gt-cal-month">{MONTH_NAMES[calendar.month]}</span>
+            </Stepper>
+            <span className="gt-stepper" title="Рік">
+                <button className="rm-icon-btn" onClick={() => stepYear(-1)} aria-label="Рік: назад">◀</button>
                 <input
+                    className="rm-input gt-year-input"
                     value={yearInput}
                     onChange={e => setYearInput(e.target.value)}
                     onBlur={commitYear}
                     onKeyDown={e => { if (e.key === 'Enter') { commitYear(); e.target.blur(); } }}
-                    style={{ width: 50, background: '#0d0d0a', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '2px 4px', textAlign: 'center', outline: 'none' }}
                 />
-                <span style={{ color: '#888', fontSize: 11 }}>р.</span>
-                <Btn label="▶" onClick={() => stepYear(+1)} />
-            </div>
-
-            {/* ── Weekday headers ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, marginBottom: 3 }}>
-                {WEEK_SHORT.map(d => (
-                    <div key={d} style={{ textAlign: 'center', fontSize: 9, color: '#555', padding: '2px 0' }}>{d}</div>
-                ))}
-            </div>
-
-            {/* ── Day grid (7 cols × 6 rows = 42 cells fixed, prevents resize) ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, marginBottom: 10 }}>
-                {Array.from({ length: 42 }, (_, i) => {
-                    const day    = i - startWeekDay + 1;
-                    const valid  = day >= 1 && day <= daysInMonth;
-                    if (!valid) return <div key={i} style={{ height: 30 }} />;
-                    const active = day === calendar.day;
-                    const mark   = dayMark(day);
-                    return (
-                        <div
-                            key={i}
-                            onClick={() => onChange({ ...calendar, day })}
-                            style={{
-                                position: 'relative',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                height: 30, borderRadius: 4, cursor: 'pointer',
-                                fontSize: 11, fontWeight: active ? 700 : 400,
-                                backgroundColor: active ? '#ffc400' : mark ? '#1e1608' : '#0d0d0a',
-                                color: active ? '#000' : mark ? '#e0d6c8' : '#555',
-                                border: `1px solid ${active ? '#ffc400' : mark ? '#5e3a0370' : '#1a1510'}`,
-                                boxShadow: active ? '0 0 8px rgba(255,196,0,0.4)' : 'none',
-                                transition: 'all 0.08s',
-                            }}
-                        >
-                            {day}
-                            {mark && (
-                                <span style={{ position: 'absolute', top: 1, right: 1, fontSize: 6, lineHeight: 1, opacity: active ? 0.4 : 1 }}>
-                                    {mark}
-                                </span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* ── Moon phase ── */}
-            <div style={{ textAlign: 'center', padding: '7px 0', borderTop: '1px solid #2a2015', borderBottom: '1px solid #2a2015', marginBottom: 10 }}>
-                <div style={{ fontSize: 28 }}>{phase.icon}</div>
-                <div style={{ fontSize: 11, color: '#c8a030', fontWeight: 600, marginTop: 2 }}>{phase.name}</div>
-                <div style={{ fontSize: 9, color: '#444', marginTop: 2 }}>день {phase.moonDay} з {MOON_CYCLE}</div>
-            </div>
-
-            {/* ── Hour ── */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 10, color: '#666' }}>⏰ Година</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Btn label="◀" onClick={() => spinHour(-1)} />
-                    <span style={{ fontSize: 15, color: '#e0d6c8', minWidth: 44, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
-                        {String(calendar.hour).padStart(2, '0')}:00
-                    </span>
-                    <Btn label="▶" onClick={() => spinHour(+1)} />
-                </div>
-            </div>
+                <button className="rm-icon-btn" onClick={() => stepYear(1)} aria-label="Рік: вперед">▶</button>
+            </span>
+            <Stepper label="Година" onPrev={() => onChange(shiftCalendar(calendar, { hours: -1 }))} onNext={() => onChange(shiftCalendar(calendar, { hours: 1 }))}>
+                {String(calendar.hour).padStart(2, '0')}:00
+            </Stepper>
+            <span className="gt-moon" title={`День ${phase.moonDay} з ${MOON_CYCLE}`}>
+                <span className="gt-moon-icon">{phase.icon}</span>{phase.name}
+            </span>
         </div>
     );
 };
@@ -604,16 +521,18 @@ const GameTable = () => {
     const [diceCount,     setDiceCount]     = useState(1);
     const [diceModifier,  setDiceModifier]  = useState(0);
     const [grid,          setGrid]          = useState(GRID_DEFAULTS);
-    const [showGridPanel, setShowGridPanel] = useState(false);
     const [isUploading,    setIsUploading]   = useState(false);
     const [sessionPlayers, setSessionPlayers] = useState([]); // { user_id, username, character_id, character_name, character_avatar, hp_current, hp_max }
 
     const [tokenTemplates,    setTokenTemplates]    = useState([]);
-    const [templatesOpen,     setTemplatesOpen]     = useState(true);
     const [showTemplateModal, setShowTemplateModal] = useState(false);
     const [editingTemplate,   setEditingTemplate]   = useState(null);
     const [tokenStatsOpen,    setTokenStatsOpen]    = useState(false);
-    const [rightPanelTab,     setRightPanelTab]     = useState('combat');
+    const [rightPanelTab,     setRightPanelTab]     = useState('init'); // 'init' | 'log'
+    const [drawer,            setDrawer]            = useState(null);   // id of open dock drawer
+    const [playerPopId,       setPlayerPopId]       = useState(null);   // user_id of open player card
+    const [codeCopied,        setCodeCopied]        = useState(false);
+    const stageScale = useStageScale();
 
     const [fogZones,      setFogZones]      = useState([]);
     const [fogMode,       setFogMode]       = useState(false);
@@ -629,7 +548,6 @@ const GameTable = () => {
     const [eraserMode,      setEraserMode]      = useState(false);
     const [pencilColor,     setPencilColor]     = useState(PENCIL_COLORS[0]);
     const [pencilWidth,     setPencilWidth]     = useState(4);
-    const [showPencilPanel, setShowPencilPanel] = useState(false);
     const [currentStroke,   setCurrentStroke]   = useState(null); // { pts, color, width } — in-progress
     const drawingsRef       = useRef([]);        // mirrors `drawings` state
     const drawingsCanvasRef = useRef(null);
@@ -667,15 +585,8 @@ const GameTable = () => {
 
     const [calendar, setCalendar] = useState(CALENDAR_DEFAULTS);
 
-    const [showCalPanel,    setShowCalPanel]    = useState(false);
-    const [showScenesPanel, setShowScenesPanel] = useState(false);
-    const [showRightPanel,  setShowRightPanel]  = useState(true);
-    const [diceOpen,        setDiceOpen]        = useState(true);
-    const [musicOpen,       setMusicOpen]       = useState(false);
-    const [playersOpen,     setPlayersOpen]     = useState(true);
-    const [initiativeOpen,  setInitiativeOpen]  = useState(true);
-    const [logOpen,         setLogOpen]         = useState(true);
     const pendingDropPosRef = useRef(null); // canvas coords where next upload should be placed
+    const bgFileInputRef    = useRef(null); // scene background image picker
 
     const sortedInitiative = useMemo(
         () => [...initiativeList].sort((a, b) => b.initiative - a.initiative),
@@ -1058,6 +969,22 @@ const GameTable = () => {
     const handleGridChange = (newGrid) => {
         setGrid(newGrid);
         wsSend('update_grid', { grid: newGrid, scene_id: activeSceneIdRef.current });
+    };
+
+    // Scene background image (stored with the scene's grid settings, synced to everyone)
+    const handleBackgroundUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        e.target.value = '';
+        setIsUploading(true);
+        try {
+            const src = await uploadFile(file);
+            handleGridChange({ ...grid, background: src });
+        } catch (err) {
+            alert(err.message || 'Помилка завантаження фону');
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     // ── Master-only global undo/redo (tokens + walls + fog, one shared stack) ──
@@ -1541,7 +1468,7 @@ const GameTable = () => {
             ctx.lineWidth   = (s.width || 4) * zoom;
             ctx.stroke();
         });
-    }, [drawings, currentStroke, camera, showRightPanel, showScenesPanel]);
+    }, [drawings, currentStroke, camera, stageScale]);
 
     // Fog + walls canvas render
     useLayoutEffect(() => {
@@ -1663,7 +1590,7 @@ const GameTable = () => {
             if (wallPts.length > 0) drawPolyline(wallPts, wallPreview);
             ctx.restore();
         }
-    }, [fogZones, fogDrawing, walls, wallPts, wallPreview, camera, objects, isMaster, showRightPanel, showScenesPanel]);
+    }, [fogZones, fogDrawing, walls, wallPts, wallPreview, camera, objects, isMaster, stageScale]);
 
     // ── Scene actions ─────────────────────────────────────────────────────────
     const handleAddScene = () => wsSend('add_scene', { name: `Сцена ${scenes.length + 1}` });
@@ -2108,1072 +2035,909 @@ const GameTable = () => {
     };
 
     // ── Render ────────────────────────────────────────────────────────────────
-    if (!session) return <p style={{ color: '#e0d6c8', padding: '40px', textAlign: 'center' }}>Loading...</p>;
+    if (!session) return <div className="rm-page"><SplashScreen /></div>;
 
     const transformStyle = { position: 'absolute', width: '100%', height: '100%', transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`, transformOrigin: '0 0', userSelect: 'none' };
 
-    return (
-        <>
-        <div style={wrapperStyle}>
-            {/* ── Top bar ── */}
-            <div style={topBarStyle}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <span style={{ color: '#ffc400', fontWeight: 'bold', fontSize: '15px', letterSpacing: '0.3px' }}>⚔️ {session.name}</span>
-                    <span style={sessionCodeStyle}>{code}</span>
-                    <span style={{ fontSize: '11px', color: isConnected ? '#6dbf6d' : '#e57373', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: isConnected ? '#6dbf6d' : '#e57373', display: 'inline-block', flexShrink: 0 }} />
-                        {isConnected ? 'Connected' : 'Reconnecting...'}
-                    </span>
-                    {isMaster && <span style={dmBadgeStyle}>👑 DM</span>}
-                    <span style={{ fontSize: '11px', color: '#666', fontFamily: 'monospace' }}>{Math.round(camera.zoom * 100)}%</span>
-                    {activeSceneId && (
-                        <span style={{ fontSize: '11px', color: '#888', display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <span style={{ color: '#555' }}>|</span>
-                            📍 {scenes.find((s) => s.id === activeSceneId)?.name}
-                        </span>
-                    )}
-                </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    {session.has_wiki && (
-                        <button style={wikiBtn} onClick={() => window.open(`/wiki/${session.id}`, '_blank')}>📖 Wiki</button>
-                    )}
-                    <button onClick={() => navigate('/table')} style={btnDangerStyle}>✕ Leave</button>
-                </div>
-            </div>
+    // ── HUD helpers ──
+    const activeMode = rulerMode ? 'ruler' : fogMode ? 'fog' : wallMode ? 'walls' : pencilMode ? 'pencil' : 'select';
+    const setToolMode = (m) => {
+        setRulerMode(m === 'ruler');
+        setFogMode(m === 'fog');
+        setWallMode(m === 'walls');
+        setPencilMode(m === 'pencil');
+        if (m !== 'pencil') setEraserMode(false);
+        if (m !== 'walls') { setWallPts([]); setWallPreview(null); }
+    };
+    const toggleMode  = (m) => setToolMode(activeMode === m ? null : m);
+    const toggleDrawer = (id) => setDrawer(prev => (prev === id ? null : id));
+    const zoomBy = (f) => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * f, ZOOM_MIN, ZOOM_MAX) }));
 
-            {/* ── Main area ── */}
-            <div style={mainAreaStyle}>
-                {/* Scenes panel toggle + panel */}
-                {isMaster && (
-                    <>
-                        <button
-                            className="gt-scenes-toggle"
-                            onClick={() => setShowScenesPanel(p => !p)}
-                            style={scenesToggleBtnStyle}
-                            title={showScenesPanel ? 'Сховати сцени' : 'Показати сцени'}
-                        >{showScenesPanel ? '◀' : '▶'}</button>
-                        {showScenesPanel && (
-                        <div style={scenesPanelStyle}>
-                            <div style={panelLabelStyle}>🎬 Сцени</div>
-                        {scenes.map((scene) => (
-                            <div key={scene.id} className="gt-scene-item" style={{
-                                ...sceneItemStyle,
-                                borderColor:     scene.id === activeSceneId ? '#ffc400' : '#3a2e1e',
-                                backgroundColor: scene.id === activeSceneId ? '#2a1700' : 'transparent',
-                            }}>
-                                {renamingId === scene.id ? (
-                                    <input autoFocus value={renameValue}
-                                        onChange={(e) => setRenameValue(e.target.value)}
-                                        onBlur={() => handleRenameSubmit(scene.id)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') handleRenameSubmit(scene.id);
-                                            if (e.key === 'Escape') { setRenamingId(null); setRenameValue(''); }
-                                        }}
-                                        style={renameInputStyle}
-                                    />
-                                ) : (
-                                    <span
-                                        style={{ flex: 1, fontSize: '12px', cursor: 'pointer', color: scene.id === activeSceneId ? '#ffc400' : '#ccc' }}
-                                        onClick={() => handleSwitchScene(scene.id)}
-                                        onDoubleClick={() => { setRenamingId(scene.id); setRenameValue(scene.name); }}
-                                    >{scene.name}</span>
-                                )}
-                                <button className="gt-scene-del" style={sceneDeleteBtnStyle} onClick={() => handleDeleteScene(scene.id)}>×</button>
-                            </div>
-                        ))}
-                        <button className="gt-add-scene" style={addSceneBtnStyle} onClick={handleAddScene}>+ Нова сцена</button>
-                        {activeSceneId && (
-                            <button style={{ ...addSceneBtnStyle, marginTop: '8px', color: isVisible ? '#81c784' : '#ffc400', borderColor: isVisible ? '#81c784' : '#ffc400' }}
-                                onClick={handleRevealScene}>
-                                {isVisible ? '👁️ Показано' : '👁️ Показати гравцям'}
-                            </button>
-                        )}
+    const copyCode = async () => {
+        try {
+            await navigator.clipboard.writeText(code);
+            setCodeCopied(true);
+            setTimeout(() => setCodeCopied(false), 1500);
+        } catch { /* clipboard unavailable */ }
+    };
+
+    // Upload a map/token into the middle of what the DM is currently looking at
+    const uploadAtCenter = (inputRef) => {
+        const vp = viewportRef.current;
+        if (vp) {
+            const r = vp.getBoundingClientRect();
+            pendingDropPosRef.current = toCanvasCoords(r.left + r.width / 2, r.top + r.height / 2);
+        }
+        inputRef.current?.click();
+    };
+
+    const activeScene = scenes.find((s) => s.id === activeSceneId);
+    const dockTools   = DOCK_TOOLS.filter((t) => isMaster || !t.dm);
+    const currentTool = DOCK_TOOLS.find((t) => t.id === drawer);
+    const showInit    = isMaster || initiativeVisible;
+    const sideTab     = showInit ? rightPanelTab : 'log';
+    const popPlayer   = sessionPlayers.find((p) => p.user_id === playerPopId);
+    const statToken   = isMaster && selectedId
+        ? objects.find((o) => o.id === selectedId && o.type === 'token' && !o.character_id)
+        : null;
+
+    return (
+        <div className="rm-page">
+            {/* ═══════════ Полотно (поза масштабованою сценою — координати 1:1) ═══════════ */}
+            {showSplash ? <SplashScreen /> : (
+                <div
+                    ref={viewportRef}
+                    className="gt-viewport"
+                    style={grid.background ? { backgroundImage: `url(${resolveMediaSrc(grid.background)})` } : undefined}
+                    onMouseDown={onViewportMouseDown}
+                    onMouseMove={onViewportMouseMove}
+                    onMouseUp={onViewportMouseUp}
+                    onMouseLeave={() => { isPanning.current = false; onMouseUp(); if (wallMode) setWallPreview(null); if (pencilMode) onPencilMouseUp(); }}
+                    onClick={wallMode ? onWallClick : undefined}
+                    onContextMenu={wallMode ? onWallRightClick : onContextMenu}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={onTemplateDrop}
+                >
+                        {/* Layer 1 — background images */}
+                        <div style={{ ...transformStyle, zIndex: 1, pointerEvents: 'none' }}>
+                            {objects.filter(o => o.type === 'image' && (isMaster || !o.hidden)).map((obj) => (
+                                <div key={obj.id} style={{
+                                    position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
+                                    border: '1px solid #3a2e1e',
+                                    outline: selectedId === obj.id ? '2px solid #ffb100' : 'none',
+                                    outlineOffset: '1px',
+                                    borderRadius: '4px', overflow: 'hidden',
+                                    opacity: obj.hidden ? 0.35 : 1,
+                                }}>
+                                    {obj.src && <img src={resolveMediaSrc(obj.src)} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
+                                    {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Layer 2 — grid */}
+                        <GridOverlay camera={camera} grid={grid} viewportRef={viewportRef} zIndex={2} />
+
+                        {/* Layer 3 — tokens */}
+                        <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : pencilMode ? 'crosshair' : fogMode ? 'crosshair' : rulerMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={(wallMode || pencilMode) ? undefined : onMouseDown}>
+                            {objects
+                                .filter(obj => isMaster || !obj.hidden)
+                                .map((obj) => {
+                                const hpPct = (obj.type === 'token' && obj.hp_max)
+                                    ? Math.max(0, obj.hp_current / obj.hp_max) : null;
+                                const hpColor = hpPct === null ? null : hpBarColor(hpPct);
+                                const activeInitTokenId = initiativeList.find(e => e.id === initiativeTurnId)?.token_id ?? null;
+                                const isActiveTurn = obj.type === 'token' && activeInitTokenId !== null && obj.id === activeInitTokenId;
+                                return (
+                                    <div key={obj.id} data-token="1" style={{
+                                        position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
+                                        overflow: 'visible',
+                                        cursor: obj.locked ? 'not-allowed' : 'grab',
+                                        opacity: obj.hidden ? 0.35 : 1,
+                                        pointerEvents: obj.type === 'image' ? 'none' : 'auto',
+                                        }}>
+                                        {/* The visual circle / rect */}
+                                        <div style={{
+                                            width: '100%', height: '100%',
+                                            border: selectedId === obj.id ? '2px solid #fff' : isActiveTurn ? '2px solid #00e5ff' : obj.borderColor ? `2px solid ${obj.borderColor}` : obj.type === 'token' ? '2px solid #f5a50f' : '2px solid transparent',
+                                            borderRadius: obj.type === 'token' ? '50%' : '4px',
+                                            overflow: 'hidden',
+                                            backgroundColor: obj.type === 'token' ? '#2a1a10' : 'transparent',
+                                            boxShadow: selectedId === obj.id ? '0 0 0 2px #ffb100, 0 0 14px 3px rgba(255,177,0,0.6)' : isActiveTurn ? '0 0 10px 3px rgba(0,229,255,0.55)' : obj.type === 'token' ? '0 4px 10px rgba(0,0,0,0.6)' : undefined,
+                                        }}>
+                                            {obj.type === 'token' && obj.src && (
+                                                <img src={resolveMediaSrc(obj.src)} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />
+                                            )}
+                                            {obj.type === 'token' && !obj.src && <div style={tokenLabelStyle}>{obj.label}</div>}
+                                        </div>
+                                        {/* HP bar below circle */}
+                                        {hpPct !== null && (
+                                            <div style={{ position: 'absolute', top: '105%', left: '5%', width: '90%', height: 5, backgroundColor: '#222', borderRadius: 3 }}>
+                                                <div style={{ width: `${hpPct * 100}%`, height: '100%', backgroundColor: hpColor, borderRadius: 3, transition: 'width 0.3s' }} />
+                                            </div>
+                                        )}
+                                        {/* HP numbers */}
+                                        {hpPct !== null && (
+                                            <div style={{ position: 'absolute', top: 'calc(105% + 7px)', left: 0, width: '100%', textAlign: 'center', fontSize: 9, color: '#aaa', pointerEvents: 'none' }}>
+                                                {obj.hp_current}/{obj.hp_max}
+                                            </div>
+                                        )}
+                                        {/* Condition badges */}
+                                        {obj.type === 'token' && (obj.conditions || []).length > 0 && (
+                                            <div style={{ position: 'absolute', bottom: '105%', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, pointerEvents: 'none', width: 'max-content', maxWidth: 150 }}>
+                                                {(obj.conditions || []).map(cid => {
+                                                    const c = CONDITIONS.find(c => c.id === cid);
+                                                    return c ? (
+                                                        <span key={cid} style={{ fontSize: 9, lineHeight: 1, background: 'rgba(20,8,0,0.88)', border: '1px solid #c8a030', color: '#ffc400', borderRadius: 3, padding: '2px 4px', whiteSpace: 'nowrap', fontWeight: 600, letterSpacing: 0.3 }}>{c.label}</span>
+                                                    ) : null;
+                                                })}
+                                            </div>
+                                        )}
+                                        {/* Status badges */}
+                                        {obj.locked && (
+                                            <div style={{ position: 'absolute', top: -8, right: -8, fontSize: 11, background: '#1a1208', border: '1px solid #5e3a03', borderRadius: '50%', width: 18, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>🔒</div>
+                                        )}
+                                        {obj.hidden && isMaster && (
+                                            <div style={{ position: 'absolute', top: -8, left: -8, fontSize: 11, background: '#1a1208', border: '1px solid #5e3a03', borderRadius: '50%', width: 18, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>👁️</div>
+                                        )}
+                                        {/* Resize handle */}
+                                        {isMaster && selectedId === obj.id && obj.type === 'token' && <div style={resizeHandleStyle} />}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Layer 3.5 — pencil drawings (below fog, so fog hides them outside vision) */}
+                        <canvas
+                            ref={drawingsCanvasRef}
+                            style={{
+                                position: 'absolute', top: 0, left: 0,
+                                width: '100%', height: '100%', zIndex: 4,
+                                pointerEvents: 'none',
+                            }}
+                        />
+
+                        {/* Layer 4 — fog canvas (above tokens so fog hides them; vision circles cut through) */}
+                        <canvas
+                            ref={fogCanvasRef}
+                            style={{
+                                position: 'absolute', top: 0, left: 0,
+                                width: '100%', height: '100%', zIndex: 5,
+                                pointerEvents: 'none',
+                                cursor: fogMode ? 'crosshair' : 'default',
+                            }}
+                        />
+
+                        {/* Layer 5 — click targets for images */}
+                        <div style={{ ...transformStyle, zIndex: 6, pointerEvents: 'none' }}>
+                            {objects.filter(o => o.type === 'image').map((obj) => (
+                                <div key={obj.id} onMouseDown={(wallMode || pencilMode) ? undefined : onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: wallMode ? 'crosshair' : 'grab', pointerEvents: 'auto' }}>
+                                    {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Layer 6 — ruler overlay */}
+                        {rulerMode && rulerStart && rulerEnd && (() => {
+                            const sx = rulerStart.x * camera.zoom + camera.x;
+                            const sy = rulerStart.y * camera.zoom + camera.y;
+                            const ex = rulerEnd.x * camera.zoom + camera.x;
+                            const ey = rulerEnd.y * camera.zoom + camera.y;
+                            const cellSize = grid.size || 60;
+                            const dCellX = Math.round(Math.abs(rulerEnd.x - rulerStart.x) / cellSize);
+                            const dCellY = Math.round(Math.abs(rulerEnd.y - rulerStart.y) / cellSize);
+                            const cells = Math.max(dCellX, dCellY);
+                            const ft = cells * 5;
+                            const mx = (sx + ex) / 2;
+                            const my = (sy + ey) / 2;
+                            return (
+                                <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 7, pointerEvents: 'none', overflow: 'visible' }}>
+                                    <line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#ffb100" strokeWidth={3} strokeLinecap="round" strokeDasharray="8 4" />
+                                    <circle cx={sx} cy={sy} r={5} fill="#ffb100" />
+                                    <circle cx={ex} cy={ey} r={5} fill="#ffb100" />
+                                    <text x={mx} y={my - 10} textAnchor="middle" fontSize={18}
+                                        stroke="#000" strokeWidth={4} paintOrder="stroke" fill="#fff" fontFamily="Jaini, system-ui">
+                                        {cells} кл · {ft} ft
+                                    </text>
+                                </svg>
+                            );
+                        })()}
+
+                        {/* Layer 7 — ping overlay */}
+                        {pings.length > 0 && (() => {
+                            const vw = viewportRef.current?.clientWidth  ?? 800;
+                            const vh = viewportRef.current?.clientHeight ?? 600;
+                            const cellSize = grid.size || 60;
+                            const margin = 44;
+                            return (
+                                <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 8, pointerEvents: 'none', overflow: 'hidden' }}>
+                                    {pings.map(ping => {
+                                        const sx = ping.x * camera.zoom + camera.x;
+                                        const sy = ping.y * camera.zoom + camera.y;
+                                        const color = PING_COLORS[Array.from(String(ping.username)).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % PING_COLORS.length, 0)];
+                                        const onScreen = sx >= -10 && sx <= vw + 10 && sy >= -10 && sy <= vh + 10;
+                                        const fadeStyle = { opacity: ping.fading ? 0 : 1, transition: 'opacity 1s' };
+
+                                        if (onScreen) {
+                                            return (
+                                                <g key={ping.id} style={fadeStyle}>
+                                                    <circle cx={sx} cy={sy} r="8" fill="none" stroke={color} strokeWidth="2">
+                                                        <animate attributeName="r" from="8" to="44" dur="1.4s" repeatCount="indefinite" />
+                                                        <animate attributeName="opacity" from="0.7" to="0" dur="1.4s" repeatCount="indefinite" />
+                                                    </circle>
+                                                    <circle cx={sx} cy={sy} r="8" fill="none" stroke={color} strokeWidth="2">
+                                                        <animate attributeName="r" from="8" to="44" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
+                                                        <animate attributeName="opacity" from="0.7" to="0" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
+                                                    </circle>
+                                                    <circle cx={sx} cy={sy} r="5" fill={color} opacity="0.95" />
+                                                    <text x={sx} y={sy - 14} textAnchor="middle" fontSize="12" fontWeight="bold"
+                                                        stroke="#000" strokeWidth="3" paintOrder="stroke" fill={color}>
+                                                        {ping.username}
+                                                    </text>
+                                                </g>
+                                            );
+                                        } else {
+                                            // Off-screen: edge arrow
+                                            const cx = vw / 2, cy = vh / 2;
+                                            const dx = sx - cx, dy = sy - cy;
+                                            const absDx = Math.abs(dx), absDy = Math.abs(dy);
+                                            const availW = cx - margin, availH = cy - margin;
+                                            let ex, ey;
+                                            if (absDx < 1 && absDy < 1) { ex = cx; ey = cy; }
+                                            else if (absDx * availH > absDy * availW) {
+                                                const s = availW / absDx;
+                                                ex = cx + dx * s; ey = cy + dy * s;
+                                            } else {
+                                                const s = availH / absDy;
+                                                ex = cx + dx * s; ey = cy + dy * s;
+                                            }
+                                            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                                            const wCx = (cx - camera.x) / camera.zoom;
+                                            const wCy = (cy - camera.y) / camera.zoom;
+                                            const distFt = Math.max(
+                                                Math.round(Math.abs(ping.x - wCx) / cellSize),
+                                                Math.round(Math.abs(ping.y - wCy) / cellSize)
+                                            ) * 5;
+                                            return (
+                                                <g key={ping.id} style={fadeStyle}>
+                                                    <circle cx={ex} cy={ey} r="20" fill="rgba(0,0,0,0.72)" />
+                                                    <g transform={`translate(${ex},${ey}) rotate(${angle})`}>
+                                                        <polygon points="20,0 -10,-9 -10,9" fill={color} />
+                                                    </g>
+                                                    <text x={ex} y={ey + 32} textAnchor="middle" fontSize="10" fontWeight="bold"
+                                                        stroke="#000" strokeWidth="3" paintOrder="stroke" fill={color}>
+                                                        {ping.username}
+                                                    </text>
+                                                    <text x={ex} y={ey + 43} textAnchor="middle" fontSize="9"
+                                                        stroke="#000" strokeWidth="2" paintOrder="stroke" fill="#aaa">
+                                                        ~{distFt} ft
+                                                    </text>
+                                                </g>
+                                            );
+                                        }
+                                    })}
+                                </svg>
+                            );
+                        })()}
+                </div>
+            )}
+
+            {/* Hidden file inputs — triggered from the map drawer and the context menu */}
+            {isMaster && (<>
+                <input type="file" accept="image/*" ref={fileInputRef} style={{ display: 'none' }} onChange={handleImageUpload} />
+                <input type="file" accept="image/*" ref={tokenFileInputRef} style={{ display: 'none' }} onChange={handleTokenImageSelect} />
+                <input type="file" accept="image/*" ref={bgFileInputRef} style={{ display: 'none' }} onChange={handleBackgroundUpload} />
+            </>)}
+
+            {/* ═══════════ HUD (сцена 1920×880, масштабується під вікно) ═══════════ */}
+            <div className="rm-stage gt-hud" style={{ '--s': stageScale }}>
+
+                {/* ── Return To Site ── */}
+                <div className="rm-sign-wrap">
+                    <a href="/table" className="rm-sign" onClick={(e) => { e.preventDefault(); navigate('/table'); }}>
+                        Покинути стіл
+                    </a>
+                </div>
+
+                {/* ── Верхня панель: сесія, режими, масштаб ── */}
+                <div className="rm-modebar" role="toolbar" aria-label="Інструменти полотна">
+                    <span className="gt-session" title={session.name}>{session.name}</span>
+                    <span className="gt-code" onClick={copyCode} title="Код кімнати — клікни, щоб скопіювати">{code}</span>
+                    <span className={`gt-conn ${isConnected ? 'ok' : 'bad'}`} title={isConnected ? 'Підключено' : 'Перепідключення...'} />
+                    {isMaster && <span className="gt-dm">DM</span>}
+                    <span className="rm-sep" />
+                    <button className={`rm-mode ${activeMode === 'select' ? 'on' : ''}`} onClick={() => setToolMode(null)} title="Вибір і переміщення">{UI_ICONS.cursor}</button>
+                    <button className={`rm-mode ${activeMode === 'ruler' ? 'on' : ''}`} onClick={() => toggleMode('ruler')} title="Лінійка (або утримуй Tab)">{UI_ICONS.ruler}</button>
+                    {isMaster && (<>
+                        <button className={`rm-mode ${activeMode === 'fog' ? 'on' : ''}`} onClick={() => toggleMode('fog')} title="Туман війни (клік + тягни)">{UI_ICONS.cloud}</button>
+                        <button className={`rm-mode ${activeMode === 'walls' ? 'on' : ''}`} onClick={() => toggleMode('walls')} title="Стіни">{UI_ICONS.wall}</button>
+                        <button className={`rm-mode ${activeMode === 'pencil' ? 'on' : ''}`} onClick={() => toggleMode('pencil')} title="Олівець">{UI_ICONS.pencil}</button>
+                    </>)}
+                    <span className="rm-sep" />
+                    <button className="rm-mode" onClick={() => zoomBy(0.8)} title="Віддалити">{UI_ICONS.minus}</button>
+                    <span className="rm-zoom">{Math.round(camera.zoom * 100)}%</span>
+                    <button className="rm-mode" onClick={() => zoomBy(1.2)} title="Наблизити">{UI_ICONS.plus}</button>
+                    <button className="rm-mode" onClick={resetCamera} title="Скинути камеру">{UI_ICONS.fit}</button>
+                    {session.has_wiki && (<>
+                        <span className="rm-sep" />
+                        <button className="rm-mode wide" onClick={() => window.open(`/wiki/${session.id}`, '_blank')}>{UI_ICONS.book} Wiki</button>
+                    </>)}
+                </div>
+
+                {/* ── Опції активного режиму ── */}
+                {isMaster && activeMode === 'fog' && (
+                    <div className="gt-modeopts">
+                        <span>Клік і тягни — накрити туманом</span>
+                        {fogZones.length > 0 && <button className="rm-btn danger" onClick={handleClearFog}>Очистити туман</button>}
                     </div>
-                        )}
-                    </>
+                )}
+                {isMaster && activeMode === 'walls' && (
+                    <div className="gt-modeopts">
+                        <span>ЛКМ — точка · ПКМ — завершити · Esc — скасувати · Backspace — відмінити</span>
+                        {wallPts.length > 0 && <span style={{ color: 'var(--gold)' }}>{wallPts.length} т.</span>}
+                        {walls.length > 0 && <button className="rm-btn danger" onClick={handleClearWalls}>Очистити стіни</button>}
+                    </div>
+                )}
+                {isMaster && activeMode === 'pencil' && (
+                    <div className="gt-modeopts">
+                        {!eraserMode && (<>
+                            <div className="gt-swatches">
+                                {PENCIL_COLORS.map(c => (
+                                    <div key={c} className={`gt-swatch ${pencilColor === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setPencilColor(c)} />
+                                ))}
+                                <input type="color" className="gt-color-input" value={pencilColor} onChange={e => setPencilColor(e.target.value)} title="Свій колір" />
+                            </div>
+                            <span>{pencilWidth}px</span>
+                            <input type="range" min="1" max="20" value={pencilWidth} onChange={e => setPencilWidth(+e.target.value)} />
+                        </>)}
+                        <button className={`rm-btn ${eraserMode ? 'on' : ''}`} onClick={() => setEraserMode(p => !p)} title="Клік по мазку видаляє його">Гумка</button>
+                        {drawings.length > 0 && <button className="rm-btn danger" onClick={handleClearDrawings}>Очистити малюнки</button>}
+                    </div>
                 )}
 
-                {/* Canvas area */}
-                <div style={canvasWrapperStyle}>
-                    {showSplash ? <SplashScreen /> : (
-                        <>
-                            <div
-                                ref={viewportRef}
-                                style={viewportStyle}
-                                onMouseDown={onViewportMouseDown}
-                                onMouseMove={onViewportMouseMove}
-                                onMouseUp={onViewportMouseUp}
-                                onMouseLeave={() => { isPanning.current = false; onMouseUp(); if (wallMode) setWallPreview(null); if (pencilMode) onPencilMouseUp(); }}
-                                onClick={wallMode ? onWallClick : undefined}
-                                onContextMenu={wallMode ? onWallRightClick : onContextMenu}
-                                onDragOver={(e) => e.preventDefault()}
-                                onDrop={onTemplateDrop}
-                            >
-                                {/* Layer 1 — background images */}
-                                <div style={{ ...transformStyle, zIndex: 1, pointerEvents: 'none' }}>
-                                    {objects.filter(o => o.type === 'image' && (isMaster || !o.hidden)).map((obj) => (
-                                        <div key={obj.id} style={{
-                                            position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
-                                            border: '1px solid #3a2e1e',
-                                            outline: selectedId === obj.id ? '2px solid #ffc400' : 'none',
-                                            outlineOffset: '1px',
-                                            borderRadius: '4px', overflow: 'hidden',
-                                            opacity: obj.hidden ? 0.35 : 1,
-                                        }}>
-                                            {obj.src && <img src={resolveMediaSrc(obj.src)} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
-                                            {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
+                {isUploading && <div className="rm-toast" role="status">Завантаження...</div>}
+
+                {/* ── Картка гравця ── */}
+                {popPlayer && (() => {
+                    const p = popPlayer;
+                    const isMe = p.user_id === currentUserId;
+                    const hpPct = p.hp_max ? clamp(p.hp_current / p.hp_max, 0, 1) : null;
+                    const linkedToken = isMaster && p.character_id ? objects.find((o) => o.character_id === p.character_id) : null;
+                    return (
+                        <div className="rm-editor" role="dialog" aria-label={p.character_name || p.username}>
+                            <div className="rm-editor-head">
+                                <span className="rm-mini" style={{ width: 40, height: 40, backgroundImage: p.character_avatar ? `url(${p.character_avatar})` : undefined }}>
+                                    {!p.character_avatar && '🧙'}
+                                </span>
+                                <div className="rm-actor-name">
+                                    <span>{p.character_name || p.username}{isMe ? ' ★' : ''}</span>
+                                    {p.character_name && <small>{p.username}</small>}
+                                </div>
+                                <button className="rm-x" onClick={() => setPlayerPopId(null)} aria-label="Закрити">×</button>
+                            </div>
+                            <div className="rm-editor-body">
+                                {hpPct !== null ? (
+                                    <div className="rm-sec">
+                                        <h5>Здоров'я</h5>
+                                        <div className="rm-hp-line">
+                                            <span>{p.hp_current}/{p.hp_max}</span>
+                                            <div className="rm-hp-bar"><i style={{ width: `${hpPct * 100}%`, background: hpBarColor(hpPct) }} /></div>
                                         </div>
-                                    ))}
+                                    </div>
+                                ) : (
+                                    <div className="rm-sec"><p className="rm-hint">{p.character_id ? 'HP не вказано' : 'Гравець ще не обрав персонажа'}</p></div>
+                                )}
+                                {linkedToken && (
+                                    <div className="rm-sec">
+                                        <h5>Зір токена</h5>
+                                        <div className="rm-row" style={{ alignItems: 'center' }}>
+                                            <input
+                                                type="number" min="0" max="600" step="5" className="rm-input sm"
+                                                value={Math.round((linkedToken.vision || 0) / (grid.size || 60) * 5)}
+                                                onChange={(e) => handleUpdateTokenVision(linkedToken.id, Math.round(Number(e.target.value) / 5 * (grid.size || 60)))}
+                                            />
+                                            <span className="rm-muted">ft</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            {isMaster && (
+                                <div className="rm-editor-foot">
+                                    {p.character_id && (<>
+                                        <button className="rm-btn" onClick={() => window.open(`/table/${code}/character/${p.character_id}`, '_blank')}>Лист персонажа</button>
+                                        <button className="rm-btn primary" onClick={() => handleGenerateToken(p)}>Токен на мапу</button>
+                                    </>)}
+                                    {!isMe && <button className="rm-btn danger" onClick={() => { setPlayerPopId(null); handleKickPlayer(p); }}>Вигнати</button>}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
+
+                {/* ── Статистика токена (DM, токен без персонажа) ── */}
+                {statToken && (() => {
+                    const obj = statToken;
+                    const hpPct = obj.hp_max ? clamp(obj.hp_current / obj.hp_max, 0, 1) : null;
+                    return (
+                        <div className="rm-editor gt-token-editor" role="dialog" aria-label={obj.label || 'Токен'}>
+                            <div className="rm-editor-head">
+                                <span className="rm-mini" style={{ width: 40, height: 40, borderColor: obj.borderColor || undefined, backgroundImage: obj.src ? `url(${resolveMediaSrc(obj.src)})` : undefined }} />
+                                <div className="rm-actor-name"><span>{obj.label || 'Токен'}</span></div>
+                                <button className="rm-x" onClick={() => setSelectedId(null)} aria-label="Закрити">×</button>
+                            </div>
+                            <div className="rm-editor-body">
+                                <div className="rm-sec">
+                                    <h5>Здоров'я</h5>
+                                    <div className="rm-row" style={{ alignItems: 'center' }}>
+                                        <input type="number" className="rm-input sm" value={obj.hp_current ?? ''} placeholder="–"
+                                            onChange={e => handleTokenFieldChange(obj.id, 'hp_current', e.target.value)} />
+                                        <span className="rm-muted">/</span>
+                                        <input type="number" className="rm-input sm" value={obj.hp_max ?? ''} placeholder="–"
+                                            onChange={e => handleTokenFieldChange(obj.id, 'hp_max', e.target.value)} />
+                                    </div>
+                                    {hpPct !== null && <div className="rm-hp-bar"><i style={{ width: `${hpPct * 100}%`, background: hpBarColor(hpPct) }} /></div>}
                                 </div>
 
-                                {/* Layer 2 — grid */}
-                                <GridOverlay camera={camera} grid={grid} viewportRef={viewportRef} zIndex={2} />
-
-                                {/* Layer 3 — tokens */}
-                                <div ref={canvasRef} style={{ ...transformStyle, zIndex: 3, backgroundColor: 'transparent', cursor: wallMode ? 'crosshair' : pencilMode ? 'crosshair' : fogMode ? 'crosshair' : rulerMode ? 'crosshair' : (isPanning.current ? 'grabbing' : 'default') }} onMouseDown={(wallMode || pencilMode) ? undefined : onMouseDown}>
-                                    {objects
-                                        .filter(obj => isMaster || !obj.hidden)
-                                        .map((obj) => {
-                                        const hpPct = (obj.type === 'token' && obj.hp_max)
-                                            ? Math.max(0, obj.hp_current / obj.hp_max) : null;
-                                        const hpColor = hpPct === null ? null
-                                            : hpPct > 0.5 ? '#4caf50'
-                                            : hpPct > 0.25 ? '#ff9800' : '#f44336';
-                                        const activeInitTokenId = initiativeList.find(e => e.id === initiativeTurnId)?.token_id ?? null;
-                                        const isActiveTurn = obj.type === 'token' && activeInitTokenId !== null && obj.id === activeInitTokenId;
-                                        return (
-                                            <div key={obj.id} data-token="1" style={{
-                                                position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h,
-                                                overflow: 'visible',
-                                                cursor: obj.locked ? 'not-allowed' : 'grab',
-                                                opacity: obj.hidden ? 0.35 : 1,
-                                                pointerEvents: obj.type === 'image' ? 'none' : 'auto',
-                                                }}>
-                                                {/* The visual circle / rect */}
-                                                <div style={{
-                                                    width: '100%', height: '100%',
-                                                    border: selectedId === obj.id ? '2px solid #ffc400' : isActiveTurn ? '2px solid #00e5ff' : obj.borderColor ? `2px solid ${obj.borderColor}` : '2px solid transparent',
-                                                    borderRadius: obj.type === 'token' ? '50%' : '4px',
-                                                    overflow: 'hidden',
-                                                    backgroundColor: obj.type === 'token' ? '#2a1f00' : 'transparent',
-                                                    boxShadow: isActiveTurn ? '0 0 10px 3px rgba(0,229,255,0.55)' : undefined,
-                                                }}>
-                                                    {obj.type === 'token' && obj.src && (
-                                                        <img src={resolveMediaSrc(obj.src)} alt={obj.label} style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />
-                                                    )}
-                                                    {obj.type === 'token' && !obj.src && <div style={tokenLabelStyle}>{obj.label}</div>}
+                                <div className="rm-sec">
+                                    <div className="rm-row between" style={{ marginBottom: 0, cursor: 'pointer' }} onClick={() => setTokenStatsOpen(p => !p)}>
+                                        <h5>Характеристики</h5>
+                                        <span className="rm-muted">{tokenStatsOpen ? '▲' : '▼'}</span>
+                                    </div>
+                                    {tokenStatsOpen && (<>
+                                        <div className="gt-stat-grid">
+                                            {TOKEN_STAT_KEYS.map(([key, label]) => (
+                                                <div key={key} className="gt-stat">
+                                                    <span>{label}</span>
+                                                    <input type="number" className="rm-input" value={obj[key] ?? ''} placeholder="10"
+                                                        onChange={e => handleTokenFieldChange(obj.id, key, e.target.value)} />
+                                                    <input type="number" className="rm-input save" value={obj[`${key}_save`] ?? ''} placeholder="0"
+                                                        title="Бонус рятівного кидка"
+                                                        onChange={e => handleTokenFieldChange(obj.id, `${key}_save`, e.target.value)} />
                                                 </div>
-                                                {/* HP bar below circle */}
-                                                {hpPct !== null && (
-                                                    <div style={{ position: 'absolute', top: '105%', left: '5%', width: '90%', height: 5, backgroundColor: '#222', borderRadius: 3 }}>
-                                                        <div style={{ width: `${hpPct * 100}%`, height: '100%', backgroundColor: hpColor, borderRadius: 3, transition: 'width 0.3s' }} />
-                                                    </div>
+                                            ))}
+                                        </div>
+                                        <div className="gt-stat-grid three">
+                                            {[['ac', 'КБ'], ['speed', 'Швидкість'], ['prof', 'Майстерність']].map(([key, label]) => (
+                                                <div key={key} className="gt-stat">
+                                                    <span>{label}</span>
+                                                    <input type="number" className="rm-input" value={obj[key] ?? ''} placeholder="–"
+                                                        onChange={e => handleTokenFieldChange(obj.id, key, e.target.value)} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="rm-row between" style={{ margin: '4px 0 0' }}>
+                                            <h5>Атаки</h5>
+                                            <button className="rm-btn" onClick={() => addTokenAttack(obj.id)}>+ Додати</button>
+                                        </div>
+                                        {(obj.attacks || []).map(a => (
+                                            <div key={a.id} className="gt-attack">
+                                                <input className="rm-input" value={a.name} placeholder="Назва" onChange={e => updateTokenAttack(obj.id, a.id, 'name', e.target.value)} />
+                                                <input className="rm-input" value={a.bonus} placeholder="+0" onChange={e => updateTokenAttack(obj.id, a.id, 'bonus', e.target.value)} />
+                                                <input className="rm-input" value={a.damage} placeholder="1d6" onChange={e => updateTokenAttack(obj.id, a.id, 'damage', e.target.value)} />
+                                                <button className="rm-icon-btn danger" onClick={() => removeTokenAttack(obj.id, a.id)} aria-label="Прибрати атаку">×</button>
+                                            </div>
+                                        ))}
+                                    </>)}
+                                </div>
+
+                                <div className="rm-sec">
+                                    <h5>Нотатки</h5>
+                                    <textarea className="rm-input rm-textarea sm" value={obj.notes ?? ''} placeholder="Пасивне сприйняття, риси..."
+                                        onChange={e => handleTokenFieldChange(obj.id, 'notes', e.target.value)} />
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
+
+                {/* ── Ліва панель: гравці (Texture2) ── */}
+                <aside className="rm-players" aria-label="Гравці">
+                    <div className="rm-players-body">
+                        <h2 className="rm-players-title">Гравці</h2>
+                        <div className="rm-players-list">
+                            {sessionPlayers.length === 0 && <p className="gt-pl-empty">Ще немає гравців</p>}
+                            {sessionPlayers.map((p) => {
+                                const hpPct = p.hp_max ? clamp(p.hp_current / p.hp_max, 0, 1) : null;
+                                const name = `${p.character_name || p.username}${p.user_id === currentUserId ? ' ★' : ''}`;
+                                return (
+                                    <div key={p.user_id} className="rm-player">
+                                        <button
+                                            type="button"
+                                            className={`rm-avatar ${playerPopId === p.user_id ? 'on' : ''}`}
+                                            aria-label={name}
+                                            onClick={() => setPlayerPopId(playerPopId === p.user_id ? null : p.user_id)}
+                                        >
+                                            {p.character_avatar ? <img src={p.character_avatar} alt="" /> : <span className="rm-avatar-icon">🧙</span>}
+                                            <span className="rm-avatar-name">{name}</span>
+                                        </button>
+                                        {hpPct !== null && <div className="rm-pl-hp"><i style={{ width: `${hpPct * 100}%`, background: hpBarColor(hpPct) }} /></div>}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="rm-players-tabs">
+                        <button type="button" className="rm-tab rm-tab-add" onClick={copyCode} title="Скопіювати код кімнати для запрошення" aria-label="Запросити гравця">
+                            <AddUserIcon />
+                            {codeCopied && <span className="rm-copied">Код скопійовано</span>}
+                        </button>
+                    </div>
+                </aside>
+
+                {/* ── Права панель: ініціатива / журнал кидків (Texture3) ── */}
+                <aside className="rm-side-right">
+                    <div className="rm-side-body">
+                        <div className="rm-init">
+                            {showInit && (
+                                <div className="gt-side-tabs">
+                                    <button className={`gt-side-tab ${sideTab === 'init' ? 'on' : ''}`} onClick={() => setRightPanelTab('init')}>Ініціатива</button>
+                                    <button className={`gt-side-tab ${sideTab === 'log' ? 'on' : ''}`} onClick={() => setRightPanelTab('log')}>Кидки</button>
+                                </div>
+                            )}
+
+                            {sideTab === 'init' && (<>
+                                <div className="rm-init-top">
+                                    <h3>Ініціатива</h3>
+                                    {initiativeList.length > 0 && <span className="rm-round">Раунд {initiativeRound}</span>}
+                                </div>
+                                <div className="rm-init-list">
+                                    {initiativeList.length === 0 && <div className="rm-empty">Список порожній</div>}
+                                    {sortedInitiative.map((entry) => {
+                                        const isActive = entry.id === initiativeTurnId;
+                                        return (
+                                            <div key={entry.id} className={`rm-init-row ${isActive ? 'turn' : ''}`}>
+                                                {isMaster ? (
+                                                    <input type="number" className="rm-init-val" value={entry.initiative}
+                                                        onChange={e => handleInitiativeChange(entry.id, e.target.value)} />
+                                                ) : (
+                                                    <span className="rm-init-val" style={{ lineHeight: '26px' }}>{entry.initiative}</span>
                                                 )}
-                                                {/* HP numbers */}
-                                                {hpPct !== null && (
-                                                    <div style={{ position: 'absolute', top: 'calc(105% + 7px)', left: 0, width: '100%', textAlign: 'center', fontSize: 9, color: '#aaa', pointerEvents: 'none' }}>
-                                                        {obj.hp_current}/{obj.hp_max}
-                                                    </div>
+                                                {isMaster && editingInitName?.id === entry.id ? (
+                                                    <input
+                                                        autoFocus
+                                                        className="rm-input gt-init-name-input"
+                                                        value={editingInitName.value}
+                                                        onChange={e => setEditingInitName({ id: entry.id, value: e.target.value })}
+                                                        onBlur={() => handleRenameInitEntry(entry.id, editingInitName.value)}
+                                                        onKeyDown={e => {
+                                                            if (e.key === 'Enter') handleRenameInitEntry(entry.id, editingInitName.value);
+                                                            if (e.key === 'Escape') setEditingInitName(null);
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    <span
+                                                        className={`gt-init-name ${isMaster ? 'edit' : ''}`}
+                                                        onClick={() => isMaster && setEditingInitName({ id: entry.id, value: entry.name })}
+                                                        title={isMaster ? 'Клікни для редагування' : entry.name}
+                                                    >{entry.name}</span>
                                                 )}
-                                                {/* Condition badges */}
-                                                {obj.type === 'token' && (obj.conditions || []).length > 0 && (
-                                                    <div style={{ position: 'absolute', bottom: '105%', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, pointerEvents: 'none', width: 'max-content', maxWidth: 150 }}>
-                                                        {(obj.conditions || []).map(cid => {
-                                                            const c = CONDITIONS.find(c => c.id === cid);
-                                                            return c ? (
-                                                                <span key={cid} style={{ fontSize: 9, lineHeight: 1, background: 'rgba(20,8,0,0.88)', border: '1px solid #c8a030', color: '#ffc400', borderRadius: 3, padding: '2px 4px', whiteSpace: 'nowrap', fontWeight: 600, letterSpacing: 0.3 }}>{c.label}</span>
-                                                            ) : null;
-                                                        })}
-                                                    </div>
+                                                {isMaster && (
+                                                    <button className="rm-icon-btn danger" onClick={() => handleDeleteInitEntry(entry.id)} aria-label="Прибрати">×</button>
                                                 )}
-                                                {/* Status badges */}
-                                                {obj.locked && (
-                                                    <div style={{ position: 'absolute', top: -8, right: -8, fontSize: 11, background: '#1a1208', border: '1px solid #5e3a03', borderRadius: '50%', width: 18, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>🔒</div>
-                                                )}
-                                                {obj.hidden && isMaster && (
-                                                    <div style={{ position: 'absolute', top: -8, left: -8, fontSize: 11, background: '#1a1208', border: '1px solid #5e3a03', borderRadius: '50%', width: 18, height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>👁️</div>
-                                                )}
-                                                {/* Resize handle */}
-                                                {isMaster && selectedId === obj.id && obj.type === 'token' && <div style={resizeHandleStyle} />}
                                             </div>
                                         );
                                     })}
                                 </div>
 
-                                {/* Layer 3.5 — pencil drawings (below fog, so fog hides them outside vision) */}
-                                <canvas
-                                    ref={drawingsCanvasRef}
-                                    style={{
-                                        position: 'absolute', top: 0, left: 0,
-                                        width: '100%', height: '100%', zIndex: 4,
-                                        pointerEvents: 'none',
-                                    }}
-                                />
-
-                                {/* Layer 4 — fog canvas (above tokens so fog hides them; vision circles cut through) */}
-                                <canvas
-                                    ref={fogCanvasRef}
-                                    style={{
-                                        position: 'absolute', top: 0, left: 0,
-                                        width: '100%', height: '100%', zIndex: 5,
-                                        pointerEvents: 'none',
-                                        cursor: fogMode ? 'crosshair' : 'default',
-                                    }}
-                                />
-
-                                {/* Layer 5 — click targets for images */}
-                                <div style={{ ...transformStyle, zIndex: 6, pointerEvents: 'none' }}>
-                                    {objects.filter(o => o.type === 'image').map((obj) => (
-                                        <div key={obj.id} onMouseDown={(wallMode || pencilMode) ? undefined : onMouseDown} style={{ position: 'absolute', left: obj.x, top: obj.y, width: obj.w, height: obj.h, cursor: wallMode ? 'crosshair' : 'grab', pointerEvents: 'auto' }}>
-                                            {isMaster && selectedId === obj.id && <div style={resizeHandleStyle} />}
-                                        </div>
-                                    ))}
-                                </div>
-
-                                {/* Layer 6 — ruler overlay */}
-                                {rulerMode && rulerStart && rulerEnd && (() => {
-                                    const sx = rulerStart.x * camera.zoom + camera.x;
-                                    const sy = rulerStart.y * camera.zoom + camera.y;
-                                    const ex = rulerEnd.x * camera.zoom + camera.x;
-                                    const ey = rulerEnd.y * camera.zoom + camera.y;
-                                    const cellSize = grid.size || 60;
-                                    const dCellX = Math.round(Math.abs(rulerEnd.x - rulerStart.x) / cellSize);
-                                    const dCellY = Math.round(Math.abs(rulerEnd.y - rulerStart.y) / cellSize);
-                                    const cells = Math.max(dCellX, dCellY);
-                                    const ft = cells * 5;
-                                    const mx = (sx + ex) / 2;
-                                    const my = (sy + ey) / 2;
-                                    return (
-                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 7, pointerEvents: 'none', overflow: 'visible' }}>
-                                            <line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#64b5f6" strokeWidth={2} strokeDasharray="8 4" />
-                                            <circle cx={sx} cy={sy} r={5} fill="#64b5f6" />
-                                            <circle cx={ex} cy={ey} r={5} fill="#64b5f6" />
-                                            <text x={mx} y={my - 10} textAnchor="middle" fontSize={13} fontWeight="bold"
-                                                stroke="#000" strokeWidth={3} paintOrder="stroke" fill="#e3f2fd">
-                                                {cells} кл · {ft} ft
-                                            </text>
-                                        </svg>
-                                    );
-                                })()}
-
-                                {/* Layer 7 — ping overlay */}
-                                {pings.length > 0 && (() => {
-                                    const vw = viewportRef.current?.clientWidth  ?? 800;
-                                    const vh = viewportRef.current?.clientHeight ?? 600;
-                                    const cellSize = grid.size || 60;
-                                    const margin = 44;
-                                    return (
-                                        <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 8, pointerEvents: 'none', overflow: 'hidden' }}>
-                                            {pings.map(ping => {
-                                                const sx = ping.x * camera.zoom + camera.x;
-                                                const sy = ping.y * camera.zoom + camera.y;
-                                                const color = PING_COLORS[Array.from(String(ping.username)).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % PING_COLORS.length, 0)];
-                                                const onScreen = sx >= -10 && sx <= vw + 10 && sy >= -10 && sy <= vh + 10;
-                                                const fadeStyle = { opacity: ping.fading ? 0 : 1, transition: 'opacity 1s' };
-
-                                                if (onScreen) {
-                                                    return (
-                                                        <g key={ping.id} style={fadeStyle}>
-                                                            <circle cx={sx} cy={sy} r="8" fill="none" stroke={color} strokeWidth="2">
-                                                                <animate attributeName="r" from="8" to="44" dur="1.4s" repeatCount="indefinite" />
-                                                                <animate attributeName="opacity" from="0.7" to="0" dur="1.4s" repeatCount="indefinite" />
-                                                            </circle>
-                                                            <circle cx={sx} cy={sy} r="8" fill="none" stroke={color} strokeWidth="2">
-                                                                <animate attributeName="r" from="8" to="44" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
-                                                                <animate attributeName="opacity" from="0.7" to="0" dur="1.4s" begin="0.5s" repeatCount="indefinite" />
-                                                            </circle>
-                                                            <circle cx={sx} cy={sy} r="5" fill={color} opacity="0.95" />
-                                                            <text x={sx} y={sy - 14} textAnchor="middle" fontSize="12" fontWeight="bold"
-                                                                stroke="#000" strokeWidth="3" paintOrder="stroke" fill={color}>
-                                                                {ping.username}
-                                                            </text>
-                                                        </g>
-                                                    );
-                                                } else {
-                                                    // Off-screen: edge arrow
-                                                    const cx = vw / 2, cy = vh / 2;
-                                                    const dx = sx - cx, dy = sy - cy;
-                                                    const absDx = Math.abs(dx), absDy = Math.abs(dy);
-                                                    const availW = cx - margin, availH = cy - margin;
-                                                    let ex, ey;
-                                                    if (absDx < 1 && absDy < 1) { ex = cx; ey = cy; }
-                                                    else if (absDx * availH > absDy * availW) {
-                                                        const s = availW / absDx;
-                                                        ex = cx + dx * s; ey = cy + dy * s;
-                                                    } else {
-                                                        const s = availH / absDy;
-                                                        ex = cx + dx * s; ey = cy + dy * s;
-                                                    }
-                                                    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-                                                    const wCx = (cx - camera.x) / camera.zoom;
-                                                    const wCy = (cy - camera.y) / camera.zoom;
-                                                    const distFt = Math.max(
-                                                        Math.round(Math.abs(ping.x - wCx) / cellSize),
-                                                        Math.round(Math.abs(ping.y - wCy) / cellSize)
-                                                    ) * 5;
-                                                    return (
-                                                        <g key={ping.id} style={fadeStyle}>
-                                                            <circle cx={ex} cy={ey} r="20" fill="rgba(0,0,0,0.72)" />
-                                                            <g transform={`translate(${ex},${ey}) rotate(${angle})`}>
-                                                                <polygon points="20,0 -10,-9 -10,9" fill={color} />
-                                                            </g>
-                                                            <text x={ex} y={ey + 32} textAnchor="middle" fontSize="10" fontWeight="bold"
-                                                                stroke="#000" strokeWidth="3" paintOrder="stroke" fill={color}>
-                                                                {ping.username}
-                                                            </text>
-                                                            <text x={ex} y={ey + 43} textAnchor="middle" fontSize="9"
-                                                                stroke="#000" strokeWidth="2" paintOrder="stroke" fill="#aaa">
-                                                                ~{distFt} ft
-                                                            </text>
-                                                        </g>
-                                                    );
-                                                }
-                                            })}
-                                        </svg>
-                                    );
-                                })()}
-                            </div>
-
-                            {/* Toolbar */}
-                            {isMaster && (
-                                <div style={toolbarStyle}>
-                                    {/* Hidden file inputs — triggered from context menu */}
-                                    <input type="file" accept="image/*" ref={fileInputRef} style={{ display: 'none' }} onChange={handleImageUpload} />
-                                    <input type="file" accept="image/*" ref={tokenFileInputRef} style={{ display: 'none' }} onChange={handleTokenImageSelect} />
-
-                                    {isUploading && (
-                                        <span style={{ fontSize: 12, color: '#aaa', padding: '0 8px' }}>⏳ Uploading...</span>
-                                    )}
-
-                                    <div style={{ position: 'relative' }}>
-                                        <button
-                                            style={{ ...toolBtnStyle, color: grid.enabled ? '#ffc400' : '#888', borderColor: grid.enabled ? '#ffc400' : '#3a2e1e', backgroundColor: showGridPanel ? '#2a1700' : 'transparent' }}
-                                            onClick={() => setShowGridPanel(p => !p)}
-                                        >⊞ Grid {grid.snap ? '📌' : ''}</button>
-                                        {showGridPanel && (
-                                            <GridSettings grid={grid} onChange={handleGridChange} onClose={() => setShowGridPanel(false)} />
-                                        )}
-                                    </div>
-
-                                    <button
-                                        style={{ ...toolBtnStyle, color: fogMode ? '#ffc400' : '#ccc', borderColor: fogMode ? '#ffc400' : '#3a2e1e', backgroundColor: fogMode ? '#2a1700' : 'transparent', fontWeight: fogMode ? '600' : 'normal' }}
-                                        onClick={() => { setFogMode(p => !p); setWallMode(false); setPencilMode(false); }}
-                                        title="Намалювати туман (клік+тягни)"
-                                    >🌫 Fog</button>
-                                    {fogMode && fogZones.length > 0 && (
-                                        <button
-                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#c0392b', fontSize: '11px' }}
-                                            onClick={handleClearFog}
-                                            title="Очистити весь туман"
-                                        >✕ Fog</button>
-                                    )}
-
-                                    <button
-                                        style={{ ...toolBtnStyle, color: wallMode ? '#ff6b35' : '#ccc', borderColor: wallMode ? '#ff6b35' : '#3a2e1e', backgroundColor: wallMode ? '#1a0a00' : 'transparent', fontWeight: wallMode ? '600' : 'normal' }}
-                                        onClick={() => { setWallMode(p => !p); setFogMode(false); setPencilMode(false); }}
-                                        title="ЛКМ — точка · ПКМ — завершити · Esc — скасувати · Backspace — відмінити"
-                                    >🧱 Walls</button>
-                                    {wallMode && wallPts.length > 0 && (
-                                        <span style={{ fontSize: '11px', color: '#ff6b35', whiteSpace: 'nowrap', opacity: 0.8 }}>
-                                            {wallPts.length} pts
-                                        </span>
-                                    )}
-                                    {wallMode && walls.length > 0 && (
-                                        <button
-                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#c0392b', fontSize: '11px' }}
-                                            onClick={handleClearWalls}
-                                            title="Очистити всі стіни"
-                                        >✕ Walls</button>
-                                    )}
-
-                                    <div style={{ position: 'relative' }}>
-                                        <button
-                                            style={{ ...toolBtnStyle, color: pencilMode ? '#ffc400' : '#ccc', borderColor: pencilMode ? '#ffc400' : '#3a2e1e', backgroundColor: pencilMode ? '#2a1700' : 'transparent', fontWeight: pencilMode ? '600' : 'normal' }}
-                                            onClick={() => { setPencilMode(p => !p); setFogMode(false); setWallMode(false); setShowPencilPanel(false); }}
-                                            title="Малювати на карті (клік і тягни)"
-                                        >✏️ Pencil</button>
-                                        {showPencilPanel && (
-                                            <PencilSettings
-                                                color={pencilColor} width={pencilWidth}
-                                                onColorChange={setPencilColor} onWidthChange={setPencilWidth}
-                                                onClose={() => setShowPencilPanel(false)}
-                                            />
-                                        )}
-                                    </div>
-                                    {pencilMode && !eraserMode && (
-                                        <button
-                                            style={{ ...toolBtnStyle }}
-                                            onClick={() => setShowPencilPanel(p => !p)}
-                                            title="Колір і товщина"
-                                        >🎨</button>
-                                    )}
-                                    {pencilMode && (
-                                        <button
-                                            style={{ ...toolBtnStyle, color: eraserMode ? '#ff6b35' : '#ccc', borderColor: eraserMode ? '#ff6b35' : '#3a2e1e', backgroundColor: eraserMode ? '#1a0a00' : 'transparent' }}
-                                            onClick={() => setEraserMode(p => !p)}
-                                            title="Ластик — клік по мазку видаляє його"
-                                        >🧽 Erase</button>
-                                    )}
-                                    {pencilMode && drawings.length > 0 && (
-                                        <button
-                                            style={{ ...toolBtnStyle, color: '#e57373', borderColor: '#c0392b', fontSize: '11px' }}
-                                            onClick={handleClearDrawings}
-                                            title="Очистити всі малюнки"
-                                        >✕ Pencil</button>
-                                    )}
-
-                                    {/* Calendar button */}
-                                    <div style={{ position: 'relative' }}>
-                                        <button
-                                            style={{ ...toolBtnStyle, color: showCalPanel ? '#ffc400' : '#ccc', borderColor: showCalPanel ? '#ffc400' : '#3a2e1e', backgroundColor: showCalPanel ? '#2a1700' : 'transparent' }}
-                                            onClick={() => setShowCalPanel(p => !p)}
-                                            title="Ігровий календар"
-                                        >
-                                            📅 {String(calendar.day).padStart(2,'0')}.{String(calendar.month).padStart(2,'0')}.{String(calendar.year).padStart(4,'0')}
-                                        </button>
-                                        {showCalPanel && (
-                                            <CalendarPanel
-                                                calendar={calendar}
-                                                onChange={handleCalendarChange}
-                                                onClose={() => setShowCalPanel(false)}
-                                            />
-                                        )}
-                                    </div>
-
-                                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px', alignItems: 'center' }}>
-                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 1.2, ZOOM_MIN, ZOOM_MAX) }))}>+</button>
-                                        <button style={{ ...toolBtnStyle, fontSize: '11px', color: '#888' }} onClick={resetCamera}>Reset</button>
-                                        <button style={{ ...toolBtnStyle, padding: '7px 11px', fontSize: '14px', lineHeight: 1 }} onClick={() => setCamera((c) => ({ ...c, zoom: clamp(c.zoom * 0.8, ZOOM_MIN, ZOOM_MAX) }))}>-</button>
-                                    </div>
-                                </div>
-                            )}
-
-
-                        </>
-                    )}
-                </div>
-
-                {/* Right panel */}
-                {showRightPanel && <div style={rightPanelStyle} className="gt-right-panel">
-
-                    {/* Token Stats — master only, shown when a token is selected */}
-                    {isMaster && selectedId && (() => {
-                        const obj = objects.find(o => o.id === selectedId && o.type === 'token');
-                        if (!obj || obj.character_id) return null; // skip player-linked tokens
-                        const hpPct = obj.hp_max ? Math.max(0, obj.hp_current / obj.hp_max) : null;
-                        const hpColor = hpPct === null ? null : hpPct > 0.5 ? '#4caf50' : hpPct > 0.25 ? '#ff9800' : '#f44336';
-                        return (
-                            <div style={{ padding: '12px', borderBottom: '1px solid #2a2015' }}>
-                                <div style={{ ...panelLabelStyle, marginBottom: 8 }}>🪙 {obj.label || 'Токен'}</div>
-                                <div style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 }}>HP</div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                                    <input type="number" value={obj.hp_current ?? ''} placeholder="–"
-                                        onChange={e => handleTokenFieldChange(obj.id, 'hp_current', e.target.value)}
-                                        style={tokenInfoInputStyle} />
-                                    <span style={{ color: '#555' }}>/</span>
-                                    <input type="number" value={obj.hp_max ?? ''} placeholder="–"
-                                        onChange={e => handleTokenFieldChange(obj.id, 'hp_max', e.target.value)}
-                                        style={tokenInfoInputStyle} />
-                                </div>
-                                {hpPct !== null && (
-                                    <div style={{ height: 4, backgroundColor: '#222', borderRadius: 2, overflow: 'hidden', marginBottom: 8 }}>
-                                        <div style={{ width: `${hpPct * 100}%`, height: '100%', backgroundColor: hpColor, transition: 'width 0.3s' }} />
-                                    </div>
-                                )}
-
-                                <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '8px 0 4px' }} onClick={() => setTokenStatsOpen(p => !p)}>
-                                    <span>📜 Характеристики</span>
-                                    <span style={{ fontSize: 9, opacity: 0.5 }}>{tokenStatsOpen ? '▲' : '▼'}</span>
-                                </div>
-                                {tokenStatsOpen && (<>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 4, marginBottom: 8 }}>
-                                        {TOKEN_STAT_KEYS.map(([key, label]) => (
-                                            <div key={key} style={{ textAlign: 'center' }}>
-                                                <div style={{ fontSize: 9, color: '#888', marginBottom: 2 }}>{label}</div>
-                                                <input type="number" value={obj[key] ?? ''} placeholder="10"
-                                                    onChange={e => handleTokenFieldChange(obj.id, key, e.target.value)}
-                                                    style={{ ...tokenInfoInputStyle, textAlign: 'center', padding: '3px 2px' }} />
-                                                <input type="number" value={obj[`${key}_save`] ?? ''} placeholder="0"
-                                                    onChange={e => handleTokenFieldChange(obj.id, `${key}_save`, e.target.value)}
-                                                    title="Бонус рятівного кидка"
-                                                    style={{ ...tokenInfoInputStyle, textAlign: 'center', padding: '2px 2px', marginTop: 3, fontSize: 10, color: '#999' }} />
+                                {isMaster && (<>
+                                    {showInitForm && (
+                                        <div className="gt-init-form">
+                                            <input className="rm-input" placeholder="Ім'я" value={newEntryName}
+                                                onChange={e => setNewEntryName(e.target.value)}
+                                                onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()} />
+                                            <div className="rm-row">
+                                                <input className="rm-input" placeholder="Init" type="number" value={newEntryInit}
+                                                    onChange={e => setNewEntryInit(e.target.value)}
+                                                    onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()} />
+                                                <button className="rm-btn sq" onClick={() => setNewEntryInit(String(rollDice(20)))} title="Кинути d20">🎲</button>
+                                                <button className="rm-btn primary" onClick={handleAddInitEntry}>OK</button>
                                             </div>
-                                        ))}
-                                    </div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, marginBottom: 8 }}>
-                                        {[['ac', 'КБ'], ['speed', 'Швидкість'], ['prof', 'Майстерність']].map(([key, label]) => (
-                                            <div key={key} style={{ textAlign: 'center' }}>
-                                                <div style={{ fontSize: 9, color: '#888', marginBottom: 2 }}>{label}</div>
-                                                <input type="number" value={obj[key] ?? ''} placeholder="–"
-                                                    onChange={e => handleTokenFieldChange(obj.id, key, e.target.value)}
-                                                    style={{ ...tokenInfoInputStyle, textAlign: 'center' }} />
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                                        <span style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase' }}>Атаки</span>
-                                        <button style={{ background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#ccc', fontSize: 10, padding: '2px 7px', cursor: 'pointer' }} onClick={() => addTokenAttack(obj.id)}>+ Додати</button>
-                                    </div>
-                                    {(obj.attacks || []).map(a => (
-                                        <div key={a.id} style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
-                                            <input value={a.name} onChange={e => updateTokenAttack(obj.id, a.id, 'name', e.target.value)} placeholder="Назва" style={{ ...tokenInfoInputStyle, flex: 2 }} />
-                                            <input value={a.bonus} onChange={e => updateTokenAttack(obj.id, a.id, 'bonus', e.target.value)} placeholder="+0" style={{ ...tokenInfoInputStyle, flex: 1 }} />
-                                            <input value={a.damage} onChange={e => updateTokenAttack(obj.id, a.id, 'damage', e.target.value)} placeholder="1d6" style={{ ...tokenInfoInputStyle, flex: 1 }} />
-                                            <button style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontSize: 13 }} onClick={() => removeTokenAttack(obj.id, a.id)}>✕</button>
                                         </div>
-                                    ))}
+                                    )}
+                                    <div className="rm-init-ctl">
+                                        <button className="rm-btn" onClick={handleImportTokens} title="Додати всі токени з мапи">+ Токени</button>
+                                        <button className={`rm-btn ${showInitForm ? 'on' : ''}`} onClick={() => setShowInitForm(p => !p)}>+ Вручну</button>
+                                    </div>
+                                    {initiativeList.length > 0 && (
+                                        <div className="rm-init-ctl">
+                                            <button className="rm-btn primary" onClick={handleNextTurn}>Наступний хід</button>
+                                            <button className={`rm-btn sq ${initiativeVisible ? 'on' : ''}`} onClick={handleToggleInitVisible}
+                                                title={initiativeVisible ? 'Гравці бачать ініціативу' : 'Показати ініціативу гравцям'}>
+                                                {initiativeVisible ? UI_ICONS.eye : UI_ICONS.eyeOff}
+                                            </button>
+                                            <button className="rm-btn sq danger" onClick={handleClearInitiative} title="Очистити список">×</button>
+                                        </div>
+                                    )}
                                 </>)}
+                            </>)}
 
-                                <div style={{ color: '#888', fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', margin: '8px 0 4px' }}>Нотатки</div>
-                                <textarea
-                                    value={obj.notes ?? ''}
-                                    onChange={e => handleTokenFieldChange(obj.id, 'notes', e.target.value)}
-                                    placeholder="Пасивне сприйняття, риси..."
-                                    style={{ width: '100%', height: 68, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 11, padding: '5px 7px', outline: 'none' }}
-                                />
-                            </div>
-                        );
-                    })()}
-
-                    <div style={tabBarStyle}>
-                        {[['combat', '⚔ Бій'], ['table', '🪑 Стіл'], ['media', '🎵 Медіа']].map(([key, label]) => (
-                            <button
-                                key={key}
-                                onClick={() => setRightPanelTab(key)}
-                                style={rightPanelTab === key ? tabBtnActiveStyle : tabBtnStyle}
-                            >{label}</button>
-                        ))}
-                    </div>
-
-                    {rightPanelTab === 'combat' && (<>
-                    <div style={diceSectionStyle}>
-                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: diceOpen ? '10px' : 0 }} onClick={() => setDiceOpen(p => !p)}>
-                            <span>🎲 Dice Roller</span>
-                            <span style={{ fontSize: 9, opacity: 0.5 }}>{diceOpen ? '▲' : '▼'}</span>
-                        </div>
-                        {diceOpen && (<>
-                        <div style={{ display: 'flex', gap: '5px', marginBottom: '8px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1 }}>
-                                <span style={{ color: '#888', fontSize: '11px' }}>к-сть</span>
-                                <input
-                                    type="number" min="1" max="20" value={diceCount}
-                                    onChange={(e) => setDiceCount(Math.min(Math.max(parseInt(e.target.value) || 1, 1), 20))}
-                                    style={diceNumInputStyle}
-                                />
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1 }}>
-                                <span style={{ color: '#888', fontSize: '11px' }}>мод.</span>
-                                <input
-                                    type="number" value={diceModifier}
-                                    onChange={(e) => setDiceModifier(parseInt(e.target.value) || 0)}
-                                    style={diceNumInputStyle}
-                                />
-                            </div>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
-                            {DICE_TYPES.map((sides) => (
-                                <button key={sides} className="gt-dice-btn" style={sides === 100 ? { ...diceBtnStyle, gridColumn: '1 / -1' } : diceBtnStyle} onClick={() => handleRoll(sides)}>d{sides}</button>
-                            ))}
-                        </div>
-                        </>)}
-                    </div>
-
-                    </>)}
-
-                    {/* Music Player */}
-                    {rightPanelTab === 'media' && (
-                    <div style={musicSectionStyle}>
-                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: musicOpen ? '10px' : 0 }} onClick={() => setMusicOpen(p => !p)}>
-                            <span>🎵 Музика</span>
-                            <span style={{ fontSize: 9, opacity: 0.5 }}>{musicOpen ? '▲' : '▼'}</span>
-                        </div>
-                        {musicOpen && (<>
-                        {/* Track list + controls — master only */}
-                        {isMaster && (<>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 }}>
-                                {music.tracks.length === 0 && (
-                                    <p style={{ color: '#555', fontSize: 11, textAlign: 'center', margin: '4px 0' }}>Додай треки нижче</p>
-                                )}
-                                {music.tracks.map(track => {
-                                    const isActive = track.id === music.current_id;
-                                    return (
-                                        <div key={track.id} style={{
-                                            display: 'flex', alignItems: 'center', gap: 6,
-                                            padding: '5px 8px', borderRadius: 5,
-                                            backgroundColor: isActive ? '#2a1700' : '#0d0d0d',
-                                            border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
-                                            cursor: 'pointer',
-                                        }} onClick={() => handlePlayTrack(track.id)}>
-                                            <span style={{ fontSize: 11, color: isActive ? '#ffc400' : '#555', flexShrink: 0, width: 12, textAlign: 'center' }}>
-                                                {isActive ? (music.is_playing ? '▶' : '⏸') : '○'}
-                                            </span>
-                                            <span style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#aaa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={track.title}>
-                                                {track.title}
-                                            </span>
-                                            <button onClick={(e) => { e.stopPropagation(); handleDeleteTrack(track.id); }} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 14, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
+                            {sideTab === 'log' && (<>
+                                <div className="rm-init-top"><h3>Кидки</h3></div>
+                                <div className="rm-init-list">
+                                    {diceLog.length === 0 && <div className="rm-empty">Ще не було кидків</div>}
+                                    {diceLog.map((entry, i) => (
+                                        <div key={i} className="gt-log-entry">
+                                            <div className="gt-log-head"><span>{entry.user}</span><small>{entry.time}</small></div>
+                                            <span className="gt-log-res">{entry.dice} → {entry.result}</span>
+                                            {entry.rolls && entry.rolls.length > 1 && <span className="gt-log-rolls">[{entry.rolls.join(', ')}]</span>}
                                         </div>
-                                    );
-                                })}
-                            </div>
-                            <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
-                                <input
-                                    placeholder="YouTube посилання..."
-                                    value={musicUrl}
-                                    onChange={e => setMusicUrl(e.target.value)}
-                                    onKeyDown={e => e.key === 'Enter' && handleAddTrack()}
-                                    style={{ ...initInputStyle, flex: 1, fontSize: 9 }}
-                                />
-                                <button style={initSmallBtn} onClick={handleAddTrack} title="Додати трек">+</button>
-                            </div>
-                            {music.tracks.length > 0 && (
-                                <div style={{ display: 'flex', gap: 3, marginBottom: 4 }}>
-                                    <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleTogglePlay}>
-                                        {music.is_playing ? '⏸ Пауза' : '▶ Грати'}
-                                    </button>
-                                    <button style={initSmallBtn} onClick={handleStopMusic}>⏹</button>
+                                    ))}
                                 </div>
-                            )}
-                        </>)}
-                        {/* Volume — for everyone */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <span style={{ fontSize: 10, color: '#555', flexShrink: 0 }}>🔈</span>
-                            <input
-                                type="range" min="0" max="100" value={volume}
-                                onChange={e => setVolume(Number(e.target.value))}
-                                style={{ flex: 1, accentColor: '#ffc400', cursor: 'pointer' }}
-                            />
-                            <span style={{ fontSize: 9, color: '#555', width: 24, textAlign: 'right', flexShrink: 0 }}>{volume}%</span>
+                            </>)}
                         </div>
-                        </>)}
                     </div>
-                    )}
+                </aside>
 
-                    {/* Players section */}
-                    {rightPanelTab === 'table' && (
-                    <div style={playersSectionStyle}>
-                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: playersOpen ? '10px' : 0 }} onClick={() => setPlayersOpen(p => !p)}>
-                            <span>👥 Гравці</span>
-                            <span style={{ fontSize: 9, opacity: 0.5 }}>{playersOpen ? '▲' : '▼'}</span>
-                        </div>
-                        {playersOpen && (<>
-                        {sessionPlayers.length === 0 && (
-                            <p style={{ color: '#555', fontSize: '11px', textAlign: 'center' }}>Ще немає гравців</p>
-                        )}
-                        {sessionPlayers.map((p) => {
-                            const isMe   = p.user_id === currentUserId;
-                            const hpPct  = p.hp_max ? Math.max(0, p.hp_current / p.hp_max) : null;
-                            const hpColor = hpPct === null ? null : hpPct > 0.5 ? '#4caf50' : hpPct > 0.25 ? '#ff9800' : '#f44336';
-                            const linkedToken = isMaster && p.character_id
-                                ? objects.find((o) => o.character_id === p.character_id)
-                                : null;
-                            return (
-                                <div key={p.user_id} style={{ ...playerCardStyle, flexDirection: 'column', gap: '3px' }}>
-                                    {/* Main row: avatar + info + buttons */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                        <div style={playerAvatarStyle}>
-                                            {p.character_avatar
-                                                ? <img src={p.character_avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                : <span style={{ fontSize: '14px' }}>🧙</span>}
-                                        </div>
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontSize: '11px', color: p.character_name ? '#ffc400' : '#888', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {p.character_name || p.username}{isMe ? ' ★' : ''}
-                                            </div>
-                                            {!p.character_name && <div style={{ fontSize: '10px', color: '#555' }}>{p.username}</div>}
-                                            {hpPct !== null && (
-                                                <div style={{ marginTop: '3px' }}>
-                                                    <div style={{ height: 3, backgroundColor: '#222', borderRadius: 2, overflow: 'hidden' }}>
-                                                        <div style={{ width: `${hpPct * 100}%`, height: '100%', backgroundColor: hpColor, transition: 'width 0.3s' }} />
-                                                    </div>
-                                                    <div style={{ fontSize: '9px', color: '#666', marginTop: '1px' }}>HP {p.hp_current}/{p.hp_max}</div>
-                                                </div>
+                {/* ── Нижня панель (Texture1): вміст вибраної вкладки живе прямо в ній ── */}
+                <div className="rm-dock">
+                    <div className="rm-dock-body">
+                        {!currentTool || (currentTool.dm && !isMaster) ? (
+                            <div className="gt-dock-info">
+                                <h3 className="rm-dock-title">
+                                    {activeScene?.name || session.name}
+                                    {isMaster && activeScene && <small>{isVisible ? 'видно гравцям' : 'приховано від гравців'}</small>}
+                                </h3>
+                                <span className="gt-dock-sub">
+                                    📅 {String(calendar.day).padStart(2, '0')}.{String(calendar.month).padStart(2, '0')}.{calendar.year} · {String(calendar.hour).padStart(2, '0')}:00
+                                </span>
+                            </div>
+                        ) : (
+                            <div className="gt-dock-panel">
+
+                                {drawer === 'scenes' && (<>
+                                    <div className="gt-dock-head">
+                                        <h3>Сцени</h3>
+                                        <div className="gt-dock-actions">
+                                            <button className="rm-btn" onClick={handleAddScene}>+ Нова сцена</button>
+                                            {activeSceneId && (
+                                                <button className={`rm-btn ${isVisible ? 'good' : 'primary'}`} onClick={handleRevealScene}>
+                                                    {isVisible ? 'Гравці бачать сцену' : 'Показати гравцям'}
+                                                </button>
                                             )}
                                         </div>
-                                        {isMaster && (
-                                            <div style={{ display: 'flex', gap: '3px' }}>
-                                                {p.character_id && (<>
-                                                    <button onClick={() => window.open(`/table/${code}/character/${p.character_id}`, '_blank')} title="Переглянути лист персонажа" style={genTokenBtnStyle}>👁</button>
-                                                    <button onClick={() => handleGenerateToken(p)} title="Згенерувати токен" style={genTokenBtnStyle}>⬡</button>
-                                                </>)}
-                                                {!isMe && (
-                                                    <button onClick={() => handleKickPlayer(p)} title="Видалити гравця з сесії" style={{ ...genTokenBtnStyle, color: '#f44336', borderColor: '#7a2020' }}>✕</button>
+                                    </div>
+                                    <div className="gt-dock-strip">
+                                        {scenes.length === 0 && <span className="rm-hint">Сцен ще немає</span>}
+                                        {scenes.map((scene) => (
+                                            <div key={scene.id} className={`gt-chip ${scene.id === activeSceneId ? 'on' : ''}`}>
+                                                {renamingId === scene.id ? (
+                                                    <input autoFocus className="rm-input gt-chip-input" value={renameValue}
+                                                        onChange={(e) => setRenameValue(e.target.value)}
+                                                        onBlur={() => handleRenameSubmit(scene.id)}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') handleRenameSubmit(scene.id);
+                                                            if (e.key === 'Escape') { setRenamingId(null); setRenameValue(''); }
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    <span className="gt-chip-name"
+                                                        onClick={() => handleSwitchScene(scene.id)}
+                                                        onDoubleClick={() => { setRenamingId(scene.id); setRenameValue(scene.name); }}
+                                                        title="Клік — перейти, подвійний клік — перейменувати"
+                                                    >{scene.name}</span>
                                                 )}
+                                                <button className="gt-chip-x" onClick={() => handleDeleteScene(scene.id)} aria-label="Видалити сцену">×</button>
                                             </div>
-                                        )}
-                                    </div>
-                                    {/* Vision radius row (only if token exists on map) */}
-                                    {linkedToken && (
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, paddingLeft: 34 }}>
-                                            <span style={{ fontSize: 9, color: '#666' }}>👁 Vision:</span>
-                                            <input
-                                                type="number" min="0" max="600" step="5"
-                                                value={Math.round((linkedToken.vision || 0) / (grid.size || 60) * 5)}
-                                                onChange={(e) => handleUpdateTokenVision(linkedToken.id, Math.round(Number(e.target.value) / 5 * (grid.size || 60)))}
-                                                style={{ width: 44, background: '#0d0d0d', border: '1px solid #3a2e1e', color: '#ffc400', borderRadius: 3, fontSize: 10, padding: '1px 4px', textAlign: 'center' }}
-                                            />
-                                            <span style={{ fontSize: 9, color: '#555' }}>ft</span>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                        </>)}
-                    </div>
-                    )}
-
-                    {/* Token templates — DM only */}
-                    {isMaster && rightPanelTab === 'table' && (
-                        <div style={playersSectionStyle}>
-                            <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: templatesOpen ? '10px' : 0 }} onClick={() => setTemplatesOpen(p => !p)}>
-                                <span>🪪 Мої токени</span>
-                                <span style={{ fontSize: 9, opacity: 0.5 }}>{templatesOpen ? '▲' : '▼'}</span>
-                            </div>
-                            {templatesOpen && (<>
-                            <button style={{ ...addSceneBtnStyle, marginBottom: 8 }} onClick={() => { setEditingTemplate(null); setShowTemplateModal(true); }}>
-                                + Створити токен
-                            </button>
-                            {tokenTemplates.length === 0 && (
-                                <p style={{ color: '#555', fontSize: '11px', textAlign: 'center' }}>Ще немає шаблонів</p>
-                            )}
-                            {tokenTemplates.map((t) => (
-                                <div
-                                    key={t.id} draggable
-                                    onDragStart={(e) => e.dataTransfer.setData('application/x-token-template-id', String(t.id))}
-                                    style={{ ...playerCardStyle, cursor: 'grab' }}
-                                    title="Перетягни на карту"
-                                >
-                                    <div style={{ ...playerAvatarStyle, border: `2px solid ${t.border_color}` }}>
-                                        {t.avatar
-                                            ? <img src={t.avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                            : <span style={{ fontSize: '14px' }}>🪪</span>}
-                                    </div>
-                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ fontSize: '11px', color: '#ffc400', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</div>
-                                        <div style={{ fontSize: '9px', color: '#666' }}>HP {t.hp_max} · КБ {t.ac}</div>
-                                    </div>
-                                    <div style={{ display: 'flex', gap: '3px' }}>
-                                        <button onClick={() => spawnTokenFromTemplate(t)} title="Додати на карту" style={genTokenBtnStyle}>⬡</button>
-                                        <button onClick={() => { setEditingTemplate(t); setShowTemplateModal(true); }} title="Редагувати" style={genTokenBtnStyle}>✎</button>
-                                        <button onClick={() => handleDeleteTemplate(t)} title="Видалити шаблон" style={{ ...genTokenBtnStyle, color: '#f44336', borderColor: '#7a2020' }}>✕</button>
-                                    </div>
-                                </div>
-                            ))}
-                            </>)}
-                        </div>
-                    )}
-
-                    {/* Initiative tracker — DM only */}
-                    {isMaster && rightPanelTab === 'combat' && (
-                        <div style={initiativeSectionStyle}>
-                            <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: initiativeOpen ? 8 : 0 }} onClick={() => setInitiativeOpen(p => !p)}>
-                                <span>⚔ Ініціатива{initiativeList.length > 0 ? ` · R${initiativeRound}` : ''}</span>
-                                <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
-                                    {initiativeList.length > 0 && initiativeOpen && (
-                                        <button style={initSmallBtn} onClick={e => { e.stopPropagation(); handleClearInitiative(); }} title="Очистити список">✕</button>
-                                    )}
-                                    <span style={{ fontSize: 9, opacity: 0.5 }}>{initiativeOpen ? '▲' : '▼'}</span>
-                                </div>
-                            </div>
-                            {initiativeOpen && (<>
-
-                            {initiativeList.length === 0 && (
-                                <p style={{ color: '#555', fontSize: '10px', textAlign: 'center', margin: '4px 0 6px' }}>Список порожній</p>
-                            )}
-
-                            {sortedInitiative.map((entry) => {
-                                const isActive = entry.id === initiativeTurnId;
-                                return (
-                                    <div key={entry.id} style={{
-                                        display: 'flex', alignItems: 'center', gap: 4,
-                                        padding: '3px 5px', borderRadius: 5, marginBottom: 3,
-                                        backgroundColor: isActive ? '#2a1f00' : '#0d0d0d',
-                                        border: `1px solid ${isActive ? '#ffc400' : '#1e1a12'}`,
-                                    }}>
-                                        {isMaster ? (
-                                            <input
-                                                type="number"
-                                                value={entry.initiative}
-                                                onChange={e => handleInitiativeChange(entry.id, e.target.value)}
-                                                style={{ width: 30, background: 'transparent', border: 'none', color: '#ffc400', fontSize: 11, fontWeight: 'bold', textAlign: 'center', padding: 0, outline: 'none' }}
-                                            />
-                                        ) : (
-                                            <span style={{ width: 30, fontSize: 11, fontWeight: 'bold', color: '#ffc400', textAlign: 'center', flexShrink: 0 }}>{entry.initiative}</span>
-                                        )}
-                                        {isMaster && editingInitName?.id === entry.id ? (
-                                            <input
-                                                autoFocus
-                                                value={editingInitName.value}
-                                                onChange={e => setEditingInitName({ id: entry.id, value: e.target.value })}
-                                                onBlur={() => handleRenameInitEntry(entry.id, editingInitName.value)}
-                                                onKeyDown={e => {
-                                                    if (e.key === 'Enter') handleRenameInitEntry(entry.id, editingInitName.value);
-                                                    if (e.key === 'Escape') setEditingInitName(null);
-                                                }}
-                                                style={{ flex: 1, background: 'transparent', border: 'none', borderBottom: '1px solid #ffc400', color: isActive ? '#ffc400' : '#e0d6c8', fontSize: 11, padding: 0, outline: 'none', minWidth: 0 }}
-                                            />
-                                        ) : (
-                                            <span
-                                                style={{ flex: 1, fontSize: 11, color: isActive ? '#ffc400' : '#e0d6c8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: isMaster ? 'text' : 'default' }}
-                                                onClick={() => isMaster && setEditingInitName({ id: entry.id, value: entry.name })}
-                                                title={isMaster ? 'Клікни для редагування' : undefined}
-                                            >
-                                                {isActive ? '▶ ' : ''}{entry.name}
-                                            </span>
-                                        )}
-                                        {isMaster && (
-                                            <button onClick={() => handleDeleteInitEntry(entry.id)} style={{ background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: 12, padding: 0, lineHeight: 1, flexShrink: 0 }}>×</button>
-                                        )}
-                                    </div>
-                                );
-                            })}
-
-                            {isMaster && (
-                                <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
-                                    <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleImportTokens}>+ Токени</button>
-                                    <button style={{ ...initSmallBtn, flex: 1 }} onClick={() => setShowInitForm(p => !p)}>+ Вручну</button>
-                                </div>
-                            )}
-                            {isMaster && showInitForm && (
-                                <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                                    <input
-                                        placeholder="Ім'я"
-                                        value={newEntryName}
-                                        onChange={e => setNewEntryName(e.target.value)}
-                                        onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()}
-                                        style={initInputStyle}
-                                    />
-                                    <div style={{ display: 'flex', gap: 3 }}>
-                                        <input
-                                            placeholder="Init" type="number"
-                                            value={newEntryInit}
-                                            onChange={e => setNewEntryInit(e.target.value)}
-                                            onKeyDown={e => e.key === 'Enter' && handleAddInitEntry()}
-                                            style={{ ...initInputStyle, width: 42 }}
-                                        />
-                                        <button style={initSmallBtn} onClick={() => setNewEntryInit(String(rollDice(20)))} title="Кинути d20">🎲</button>
-                                        <button style={{ ...initSmallBtn, flex: 1 }} onClick={handleAddInitEntry}>OK</button>
-                                    </div>
-                                </div>
-                            )}
-                            {initiativeList.length > 0 && (
-                                <button
-                                    style={{ ...initSmallBtn, width: '100%', marginTop: 5, color: '#ffc400', borderColor: '#5e3a03' }}
-                                    onClick={handleNextTurn}
-                                >▶ Наступний хід</button>
-                            )}
-                            </>)}
-                        </div>
-                    )}
-
-                    {rightPanelTab === 'combat' && (
-                    <div style={logSectionStyle}>
-                        <div style={{ ...panelLabelStyle, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 }} onClick={() => setLogOpen(p => !p)}>
-                            <span>📜 Roll Log</span>
-                            <span style={{ fontSize: 9, opacity: 0.5 }}>{logOpen ? '▲' : '▼'}</span>
-                        </div>
-                        {logOpen && (
-                        <div style={{ ...logListStyle, marginTop: 8 }}>
-                            {diceLog.length === 0 && <p style={{ color: '#555', fontSize: '12px', textAlign: 'center', marginTop: '20px' }}>No rolls yet</p>}
-                            {diceLog.map((entry, i) => (
-                                <div key={i} style={logEntryStyle}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <span style={{ color: '#ccc', fontSize: '12px', fontWeight: '500' }}>{entry.user}</span>
-                                        <span style={{ color: '#555', fontSize: '10px' }}>{entry.time}</span>
-                                    </div>
-                                    <span style={{ color: '#ffc400', fontWeight: 'bold', fontSize: '13px' }}>{entry.dice} → {entry.result}</span>
-                                    {entry.rolls && entry.rolls.length > 1 && (
-                                        <span style={{ color: '#776a52', fontSize: '11px' }}>[{entry.rolls.join(', ')}]</span>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                        )}
-                    </div>
-                    )}
-                </div>}
-
-                {/* Right panel toggle */}
-                <button
-                    className="gt-scenes-toggle"
-                    onClick={() => setShowRightPanel(p => !p)}
-                    style={rightToggleBtnStyle}
-                    title={showRightPanel ? 'Сховати панель' : 'Показати панель'}
-                >{showRightPanel ? '▶' : '◀'}</button>
-            </div>
-        </div>
-        {/* Hidden YouTube player — renders after session loads */}
-        <div ref={ytDivRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', overflow: 'hidden', bottom: 0, left: 0 }} />
-
-        {/* Token template creation/edit modal */}
-        {showTemplateModal && (
-            <TokenTemplateModal
-                initialTemplate={editingTemplate}
-                onSave={handleSaveTemplate}
-                onClose={() => { setShowTemplateModal(false); setEditingTemplate(null); }}
-            />
-        )}
-
-        {/* Context menu */}
-        {contextMenu && isMaster && (
-            <div
-                onMouseDown={e => e.stopPropagation()}
-                style={{
-                    position: 'fixed',
-                    top: Math.min(contextMenu.screenY, window.innerHeight - 320),
-                    left: Math.min(contextMenu.screenX, window.innerWidth - 210),
-                    zIndex: 9999,
-                    background: '#1a1208',
-                    border: '1px solid #5e3a03',
-                    borderRadius: 8,
-                    padding: '4px 0',
-                    minWidth: 200,
-                    boxShadow: '0 6px 24px rgba(0,0,0,0.85)',
-                    userSelect: 'none',
-                }}
-            >
-                {contextMenu.type === 'canvas' ? (
-                    <>
-                        <CtxItem icon="🖼️" label="Додати карту" onClick={handleCtxAddMap} disabled={isUploading} />
-                        <CtxItem icon="👤" label="Додати токен" onClick={handleCtxAddToken} disabled={isUploading} />
-                        <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
-                        <CtxItem icon="🌫" label={fogMode ? 'Вийти з Fog' : 'Режим Fog'} active={fogMode}
-                            onClick={() => { setFogMode(p => !p); setWallMode(false); closeContextMenu(); }} />
-                        <CtxItem icon="🧱" label={wallMode ? 'Вийти з Walls' : 'Режим Walls'} active={wallMode}
-                            onClick={() => { setWallMode(p => !p); setFogMode(false); closeContextMenu(); }} />
-                    </>
-                ) : (() => {
-                    const obj = objects.find(o => o.id === contextMenu.objectId);
-                    const objConds = obj?.conditions || [];
-                    return (
-                        <>
-                            <CtxItem icon="🗑️" label="Видалити" onClick={handleCtxDelete} danger />
-                            <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
-                            <CtxItem
-                                icon={obj?.locked ? '🔓' : '🔒'}
-                                label={obj?.locked ? 'Розблокувати' : 'Закріпити'}
-                                onClick={handleCtxToggleLock}
-                            />
-                            <CtxItem
-                                icon={obj?.hidden ? '👁️' : '🙈'}
-                                label={obj?.hidden ? 'Показати' : 'Сховати'}
-                                onClick={handleCtxToggleHide}
-                            />
-                            <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
-                            <CtxItem icon="📋" label="Копіювати" onClick={handleCtxCopy} />
-                            {obj?.type === 'token' && (
-                                <>
-                                    <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
-                                    <CtxItem
-                                        icon="⚔"
-                                        label={initiativeList.find(e => e.token_id === obj?.id) ? 'В ініціативі' : 'Додати до ініціативи'}
-                                        onClick={handleCtxAddToInitiative}
-                                        disabled={!!initiativeList.find(e => e.token_id === obj?.id)}
-                                    />
-                                    <div style={{ borderTop: '1px solid #3a2e1e', margin: '4px 0' }} />
-                                    <div style={{ padding: '2px 10px 4px', fontSize: 10, color: '#888', letterSpacing: 1 }}>УМОВИ</div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, padding: '0 6px 6px' }}>
-                                        {CONDITIONS.map(c => (
-                                            <button key={c.id}
-                                                onClick={() => handleCtxToggleCondition(c.id)}
-                                                style={{
-                                                    background: objConds.includes(c.id) ? '#2a1a00' : 'transparent',
-                                                    border: `1px solid ${objConds.includes(c.id) ? '#c8a030' : '#3a2e1e'}`,
-                                                    color: objConds.includes(c.id) ? '#ffc400' : '#aaa',
-                                                    borderRadius: 4, padding: '3px 5px', fontSize: 10,
-                                                    cursor: 'pointer', textAlign: 'left', display: 'flex',
-                                                    alignItems: 'center', gap: 3,
-                                                }}
-                                            >{c.icon} {c.label}</button>
                                         ))}
                                     </div>
-                                </>
-                            )}
-                        </>
-                    );
-                })()}
-            </div>
-        )}
+                                </>)}
 
-</>
+                                {drawer === 'map' && (<>
+                                    <div className="gt-dock-head"><h3>Мапи і токени</h3></div>
+                                    <div className="gt-dock-strip">
+                                        <button className="rm-btn primary" onClick={() => uploadAtCenter(fileInputRef)} disabled={isUploading}>Завантажити мапу</button>
+                                        <button className="rm-btn" onClick={() => uploadAtCenter(tokenFileInputRef)} disabled={isUploading}>Завантажити токен</button>                                    </div>
+                                </>)}
+
+                                {drawer === 'tokens' && (<>
+                                    <div className="gt-dock-head">
+                                        <h3>Мої токени <small>перетягни на мапу або клікни</small></h3>
+                                        <div className="gt-dock-actions">
+                                            <button className="rm-btn primary" onClick={() => { setEditingTemplate(null); setShowTemplateModal(true); }}>+ Створити токен</button>
+                                        </div>
+                                    </div>
+                                    <div className="gt-dock-strip">
+                                        {tokenTemplates.length === 0 && <span className="rm-hint">Ще немає шаблонів</span>}
+                                        {tokenTemplates.map((t) => (
+                                            <div key={t.id} className="gt-tpl" draggable
+                                                onDragStart={(e) => e.dataTransfer.setData('application/x-token-template-id', String(t.id))}
+                                                title={`${t.name} · HP ${t.hp_max} · КБ ${t.ac}`}>
+                                                <button className="gt-tpl-avatar" onClick={() => spawnTokenFromTemplate(t)} aria-label={`Додати ${t.name} на карту`}
+                                                    style={{ borderColor: t.border_color, backgroundImage: t.avatar ? `url(${t.avatar})` : undefined }}>
+                                                    {!t.avatar && '🪪'}
+                                                </button>
+                                                <span className="gt-tpl-name">{t.name}</span>
+                                                <div className="gt-tpl-tools">
+                                                    <button onClick={() => { setEditingTemplate(t); setShowTemplateModal(true); }} title="Редагувати">✎</button>
+                                                    <button className="danger" onClick={() => handleDeleteTemplate(t)} title="Видалити шаблон">×</button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </>)}
+
+                                {drawer === 'grid' && (<>
+                                    <div className="gt-dock-head">
+                                        <h3>Сітка і фон</h3>
+                                        <div className="gt-dock-actions">
+                                            <span className="rm-muted">Фон сцени</span>
+                                            {grid.background && (
+                                                <span className="gt-bg-thumb" style={{ backgroundImage: `url(${resolveMediaSrc(grid.background)})` }} />
+                                            )}
+                                            <button className="rm-btn" onClick={() => bgFileInputRef.current?.click()} disabled={isUploading}>
+                                                {grid.background ? 'Змінити фото' : 'Завантажити фото'}
+                                            </button>
+                                            {grid.background && (
+                                                <button className="rm-btn danger" onClick={() => handleGridChange({ ...grid, background: '' })}>Прибрати</button>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <GridSettings grid={grid} onChange={handleGridChange} />
+                                </>)}
+
+                                {drawer === 'calendar' && (<>
+                                    <div className="gt-dock-head"><h3>Календар</h3></div>
+                                    <CalendarStrip calendar={calendar} onChange={handleCalendarChange} />
+                                </>)}
+
+                                {drawer === 'dice' && (<>
+                                    <div className="gt-dock-head">
+                                        <h3>Кубики {isMaster && <small>твої кидки бачиш тільки ти</small>}</h3>
+                                        <div className="gt-dock-actions">
+                                            <label className="gt-inline-field">К-сть
+                                                <input type="number" min="1" max="20" className="rm-input sm" value={diceCount}
+                                                    onChange={(e) => setDiceCount(Math.min(Math.max(parseInt(e.target.value) || 1, 1), 20))} />
+                                            </label>
+                                            <label className="gt-inline-field">Мод.
+                                                <input type="number" className="rm-input sm" value={diceModifier}
+                                                    onChange={(e) => setDiceModifier(parseInt(e.target.value) || 0)} />
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div className="gt-dice-grid">
+                                        {DICE_TYPES.map((sides) => (
+                                            <button key={sides} className="rm-btn" onClick={() => handleRoll(sides)}>d{sides}</button>
+                                        ))}
+                                    </div>
+                                </>)}
+
+                                {drawer === 'music' && (<>
+                                    <div className="gt-dock-head">
+                                        <h3>Музика</h3>
+                                        <div className="gt-dock-actions">
+                                            {isMaster && music.tracks.length > 0 && (<>
+                                                <button className="rm-btn sq primary" onClick={handleTogglePlay} title={music.is_playing ? 'Пауза' : 'Грати'}>{music.is_playing ? '⏸' : '▶'}</button>
+                                                <button className="rm-btn sq" onClick={handleStopMusic} title="Зупинити">⏹</button>
+                                            </>)}
+                                            <span className="rm-muted">🔈 {volume}%</span>
+                                            <input type="range" min="0" max="100" value={volume} style={{ width: 140 }}
+                                                onChange={e => setVolume(Number(e.target.value))} />
+                                        </div>
+                                    </div>
+                                    {isMaster ? (
+                                        <div className="gt-dock-strip">
+                                            <input className="rm-input gt-music-url" placeholder="Посилання на YouTube..." value={musicUrl}
+                                                onChange={e => setMusicUrl(e.target.value)}
+                                                onKeyDown={e => e.key === 'Enter' && handleAddTrack()} />
+                                            <button className="rm-btn sq" onClick={handleAddTrack} title="Додати трек">+</button>
+                                            {music.tracks.length === 0 && <span className="rm-hint">Додай перший трек</span>}
+                                            {music.tracks.map(track => {
+                                                const isActive = track.id === music.current_id;
+                                                return (
+                                                    <div key={track.id} className={`gt-chip ${isActive ? 'on' : ''}`}>
+                                                        <span className="gt-chip-name" onClick={() => handlePlayTrack(track.id)} title={track.title}>
+                                                            {isActive ? (music.is_playing ? '▶ ' : '⏸ ') : ''}{track.title}
+                                                        </span>
+                                                        <button className="gt-chip-x" onClick={() => handleDeleteTrack(track.id)} aria-label="Видалити трек">×</button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <p className="rm-hint">Музику вмикає майстер. Тут можна змінити гучність для себе.</p>
+                                    )}
+                                </>)}
+                            </div>
+                        )}
+                    </div>
+                    <div className="rm-toolbar" role="toolbar">
+                        {dockTools.map((tool) => (
+                            <button
+                                key={tool.id}
+                                type="button"
+                                className={`rm-tool ${drawer === tool.id ? 'active' : ''}`}
+                                aria-pressed={drawer === tool.id}
+                                aria-label={tool.label}
+                                onClick={() => toggleDrawer(tool.id)}
+                            >
+                                {DOCK_ICONS[tool.id]}
+                                <span className="rm-tip">{tool.label}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            {/* Hidden YouTube player — renders after session loads */}
+            <div ref={ytDivRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', overflow: 'hidden', bottom: 0, left: 0 }} />
+
+            {/* Token template creation/edit modal */}
+            {showTemplateModal && (
+                <TokenTemplateModal
+                    initialTemplate={editingTemplate}
+                    onSave={handleSaveTemplate}
+                    onClose={() => { setShowTemplateModal(false); setEditingTemplate(null); }}
+                />
+            )}
+
+            {/* Context menu */}
+            {contextMenu && isMaster && (
+                <div
+                    className="gt-ctx"
+                    onMouseDown={e => e.stopPropagation()}
+                    style={{
+                        top: Math.max(8, Math.min(contextMenu.screenY, window.innerHeight - (contextMenu.type === 'canvas' ? 150 : 360))),
+                        left: Math.min(contextMenu.screenX, window.innerWidth - 220),
+                    }}
+                >
+                    {contextMenu.type === 'canvas' ? (
+                        <>
+                            <CtxItem icon="🖼️" label="Додати карту" onClick={handleCtxAddMap} disabled={isUploading} />
+                            <CtxItem icon="👤" label="Додати токен" onClick={handleCtxAddToken} disabled={isUploading} />
+                            <div className="gt-ctx-sep" />
+                            <CtxItem icon="🌫" label={fogMode ? 'Вийти з туману' : 'Туман війни'} active={fogMode}
+                                onClick={() => { toggleMode('fog'); closeContextMenu(); }} />
+                            <CtxItem icon="🧱" label={wallMode ? 'Вийти зі стін' : 'Стіни'} active={wallMode}
+                                onClick={() => { toggleMode('walls'); closeContextMenu(); }} />
+                        </>
+                    ) : (() => {
+                        const obj = objects.find(o => o.id === contextMenu.objectId);
+                        const objConds = obj?.conditions || [];
+                        return (
+                            <>
+                                <CtxItem icon="🗑️" label="Видалити" onClick={handleCtxDelete} danger />
+                                <div className="gt-ctx-sep" />
+                                <CtxItem
+                                    icon={obj?.locked ? '🔓' : '🔒'}
+                                    label={obj?.locked ? 'Розблокувати' : 'Закріпити'}
+                                    onClick={handleCtxToggleLock}
+                                />
+                                <CtxItem
+                                    icon={obj?.hidden ? '👁️' : '🙈'}
+                                    label={obj?.hidden ? 'Показати' : 'Сховати'}
+                                    onClick={handleCtxToggleHide}
+                                />
+                                <div className="gt-ctx-sep" />
+                                <CtxItem icon="📋" label="Копіювати" onClick={handleCtxCopy} />
+                                {obj?.type === 'token' && (
+                                    <>
+                                        <div className="gt-ctx-sep" />
+                                        <CtxItem
+                                            icon="⚔"
+                                            label={initiativeList.find(e => e.token_id === obj?.id) ? 'В ініціативі' : 'Додати до ініціативи'}
+                                            onClick={handleCtxAddToInitiative}
+                                            disabled={!!initiativeList.find(e => e.token_id === obj?.id)}
+                                        />
+                                        <div className="gt-ctx-sep" />
+                                        <div className="gt-ctx-label">СТАНИ</div>
+                                        <div className="gt-ctx-conds">
+                                            {CONDITIONS.map(c => (
+                                                <button key={c.id} className={`rm-chip ${objConds.includes(c.id) ? 'on' : ''}`}
+                                                    onClick={() => handleCtxToggleCondition(c.id)}>
+                                                    {c.icon} {c.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+                            </>
+                        );
+                    })()}
+                </div>
+            )}
+        </div>
     );
 };
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-const wrapperStyle       = { display: 'flex', flexDirection: 'column', width: '100%', height: '100vh', backgroundColor: '#0d0d0d', color: '#e0d6c8', overflow: 'hidden' };
-const topBarStyle        = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 18px', backgroundColor: '#141210', borderBottom: '1px solid #3a2515', flexShrink: 0, minHeight: 46 };
-const sessionCodeStyle   = { backgroundColor: '#0d0d0d', border: '1px solid #5e3a03', borderRadius: '6px', padding: '3px 10px', color: '#ffc400', letterSpacing: '3px', fontSize: '13px', fontFamily: 'monospace' };
-const dmBadgeStyle       = { fontSize: '11px', color: '#ffc400', backgroundColor: '#2a1700', border: '1px solid #5e3a03', padding: '2px 8px', borderRadius: '4px', letterSpacing: '0.5px' };
-const mainAreaStyle      = { display: 'flex', flex: 1, overflow: 'hidden' };
-const scenesToggleBtnStyle = { width: 18, flexShrink: 0, background: '#141210', border: 'none', borderRight: '1px solid #3a2515', color: '#5e3a03', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, padding: 0, transition: 'color 0.15s' };
-const rightToggleBtnStyle  = { width: 18, flexShrink: 0, background: '#141210', border: 'none', borderLeft: '1px solid #3a2515', color: '#5e3a03', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, padding: 0, transition: 'color 0.15s' };
-const scenesPanelStyle   = { width: '175px', display: 'flex', flexDirection: 'column', borderRight: '1px solid #3a2515', backgroundColor: '#141210', padding: '12px 8px', gap: '5px', flexShrink: 0, overflowY: 'auto' };
-const sceneItemStyle     = { display: 'flex', alignItems: 'center', gap: '4px', padding: '7px 9px', borderRadius: '6px', border: '1px solid #3a2e1e', cursor: 'pointer', transition: 'all 0.12s' };
-const sceneDeleteBtnStyle= { background: 'none', border: 'none', color: '#444', cursor: 'pointer', fontSize: '16px', lineHeight: 1, padding: '0 2px', flexShrink: 0, transition: 'color 0.1s' };
-const addSceneBtnStyle   = { backgroundColor: 'transparent', color: '#666', border: '1px dashed #3a2515', borderRadius: '6px', padding: '7px', cursor: 'pointer', fontSize: '12px', textAlign: 'center', marginTop: '2px', transition: 'all 0.12s' };
-const renameInputStyle   = { flex: 1, background: 'transparent', border: 'none', color: '#ffc400', fontSize: '12px', outline: 'none', width: '100%' };
-const canvasWrapperStyle = { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, overflow: 'hidden' };
-const viewportStyle      = { flex: 1, overflow: 'hidden', position: 'relative', backgroundColor: '#0e0b08' };
-const tokenLabelStyle    = { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffc400', fontSize: '11px', textAlign: 'center', padding: '4px' };
-const resizeHandleStyle  = { position: 'absolute', right: 0, bottom: 0, width: '10px', height: '10px', backgroundColor: '#ffc400', cursor: 'nwse-resize', borderRadius: '2px 0 2px 0' };
-const toolbarStyle       = { display: 'flex', gap: '6px', padding: '8px 14px', backgroundColor: '#141210', borderTop: '1px solid #3a2515', flexShrink: 0, alignItems: 'center', minHeight: 50 };
-const rightPanelStyle    = { width: '258px', display: 'flex', flexDirection: 'column', borderLeft: '1px solid #3a2515', backgroundColor: '#141210', flexShrink: 0, overflowY: 'auto' };
-const diceSectionStyle   = { padding: '14px 12px', borderBottom: '1px solid #2a2015' };
-const logSectionStyle    = { padding: '12px', display: 'flex', flexDirection: 'column', minHeight: 160 };
-const logListStyle       = { overflowY: 'auto', maxHeight: 460, display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px' };
-const panelLabelStyle    = { color: '#c8a030', fontSize: '10px', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '10px', paddingBottom: '6px', borderBottom: '1px solid #2a2015', fontWeight: '700' };
-const logEntryStyle      = { display: 'flex', flexDirection: 'column', gap: '2px', padding: '7px 10px', backgroundColor: '#0d0d0d', borderRadius: '6px', fontSize: '12px', border: '1px solid #1e1a12' };
-const diceBtnStyle       = { backgroundColor: '#0f0d0a', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '9px 4px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold', textAlign: 'center', letterSpacing: '0.3px' };
-const diceNumInputStyle  = { width: '100%', backgroundColor: '#0f0d0a', color: '#ffc400', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '4px 6px', fontSize: '12px', outline: 'none' };
-const toolBtnStyle       = { backgroundColor: 'transparent', color: '#ccc', border: '1px solid #3a2e1e', borderRadius: '6px', padding: '7px 13px', cursor: 'pointer', fontSize: '12px', transition: 'all 0.12s', letterSpacing: '0.3px' };
-const btnDangerStyle     = { backgroundColor: 'transparent', color: '#e57373', border: '1px solid #e57373', borderRadius: '6px', padding: '6px 16px', cursor: 'pointer', fontSize: '13px', transition: 'all 0.12s' };
-const wikiBtn            = { backgroundColor: 'transparent', color: '#81c784', border: '1px solid #81c784', borderRadius: '6px', padding: '6px 14px', cursor: 'pointer', fontSize: '13px', transition: 'all 0.12s' };
-
-const musicSectionStyle    = { padding: '12px', borderBottom: '1px solid #2a2015' };
-const playersSectionStyle  = { padding: '12px', borderBottom: '1px solid #2a2015', display: 'flex', flexDirection: 'column', gap: '6px' };
-const initiativeSectionStyle = { padding: '12px', borderBottom: '1px solid #2a2015' };
-const tabBarStyle    = { display: 'flex', borderBottom: '1px solid #3a2515', flexShrink: 0 };
-const tabBtnStyle    = { flex: 1, background: 'transparent', border: 'none', borderBottom: '2px solid transparent', color: '#888', fontSize: 11, fontWeight: 600, padding: '10px 4px', cursor: 'pointer', transition: 'color 0.15s, border-color 0.15s' };
-const tabBtnActiveStyle = { ...tabBtnStyle, color: '#ffc400', borderBottom: '2px solid #ffc400' };
-const initSmallBtn   = { background: 'transparent', border: '1px solid #3a2e1e', borderRadius: 4, color: '#999', cursor: 'pointer', fontSize: 11, padding: '3px 7px', lineHeight: 1.4, transition: 'all 0.1s' };
-const initInputStyle     = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 11, padding: '3px 7px', width: '100%', outline: 'none', boxSizing: 'border-box' };
-const tokenInfoInputStyle = { background: '#0d0d0d', border: '1px solid #3a2e1e', borderRadius: 4, color: '#e0d6c8', fontSize: 12, padding: '4px 6px', outline: 'none', width: '100%', boxSizing: 'border-box' };
-const playerCardStyle     = { display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 8px', borderRadius: '6px', backgroundColor: '#0d0d0d', border: '1px solid #1e1a12' };
-const playerAvatarStyle   = { width: '30px', height: '30px', borderRadius: '50%', overflow: 'hidden', backgroundColor: '#2a1700', border: '1px solid #5e3a03', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' };
-const genTokenBtnStyle    = { background: 'none', border: '1px solid #5e3a03', borderRadius: '4px', color: '#ffc400', cursor: 'pointer', fontSize: '12px', padding: '3px 6px', flexShrink: 0, lineHeight: 1.2, transition: 'all 0.1s' };
-
-const splashStyle      = { flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#0a0805', backgroundImage: 'radial-gradient(ellipse at center, #1a1005 0%, #0a0805 70%)' };
-const splashInnerStyle = { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' };
-const splashOrbStyle   = { width: '80px', height: '80px', borderRadius: '50%', background: 'radial-gradient(circle, #ffc400 0%, #a06000 40%, transparent 70%)', boxShadow: '0 0 60px 20px rgba(255,196,0,0.15)', animation: 'pulse 2s ease-in-out infinite' };
-const splashTitleStyle = { fontSize: '48px', margin: 0 };
-const splashTextStyle  = { color: '#888', fontSize: '14px', letterSpacing: '2px', textTransform: 'uppercase', margin: 0 };
-const splashDotsStyle  = { display: 'flex', gap: '8px' };
-const dotStyle = (i) => ({ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ffc400', animation: `blink 1.2s ease-in-out ${i * 0.2}s infinite` });
-
-// Inject keyframes and UI styles once, safely
-if (typeof document !== 'undefined' && !document.getElementById('game-table-keyframes')) {
-    const s = document.createElement('style');
-    s.id = 'game-table-keyframes';
-    s.textContent = `
-@keyframes pulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.1);opacity:1}}
-@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
-
-.gt-dice-btn:hover{background:#2a1700!important;border-color:#ffc400!important;box-shadow:0 0 10px rgba(255,196,0,0.25)!important;transform:translateY(-1px);}
-.gt-dice-btn:active{transform:translateY(0)!important;box-shadow:none!important;}
-
-.gt-right-panel::-webkit-scrollbar{width:4px;}
-.gt-right-panel::-webkit-scrollbar-track{background:#0d0d0d;}
-.gt-right-panel::-webkit-scrollbar-thumb{background:#3a2e1e;border-radius:2px;}
-.gt-right-panel::-webkit-scrollbar-thumb:hover{background:#5e3a03;}
-
-.gt-scene-item:hover{background:#1a1400!important;border-color:#5e3a03!important;}
-.gt-scene-del:hover{color:#e57373!important;}
-.gt-add-scene:hover{color:#ffc400!important;border-color:#5e3a03!important;}
-.gt-scenes-toggle:hover{color:#ffc400!important;background:#1a1510!important;}
-
-button[class="gt-dice-btn"]{transition:all .12s ease;}
-`;
-    document.head.appendChild(s);
-}
 
 export default GameTable;

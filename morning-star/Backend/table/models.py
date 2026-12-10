@@ -48,6 +48,7 @@ class Scene(models.Model):
     fog_zones    = models.JSONField(default=list)
     walls        = models.JSONField(default=list)
     drawings     = models.JSONField(default=list)
+    background   = models.CharField(max_length=500, blank=True, default='')  # URL фонового зображення сцени
 
     class Meta:
         ordering = ['order']
