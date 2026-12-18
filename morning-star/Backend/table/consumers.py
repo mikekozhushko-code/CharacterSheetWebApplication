@@ -160,6 +160,7 @@ class TableConsumer(AsyncWebsocketConsumer):
 
     async def handle_roll_dice(self, payload):
         payload['user'] = await self.get_display_name()
+        payload['user_id'] = self.user.id   # lets clients tell their own rolls from others' (3D popup)
         message = {'type': 'roll_dice', 'payload': payload}
         if await self.is_master():
             # DM rolls are private by default — only the DM sees them.

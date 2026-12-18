@@ -4,12 +4,19 @@ import { authApi } from '../Api.jsx';
 import { useGameWebSocket } from '../hooks/useGameWebSocket.js';
 import { useCamera, ZOOM_MIN, ZOOM_MAX, clamp } from '../hooks/useCamera.js';
 import TokenTemplateModal from '../components/TokenTemplateModal.jsx';
+import DiceTray from '../components/DiceTray.jsx';
+import { DICE_COLORS } from '../components/diceUtils.js';
 import '../styles/GameTable_style.css';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DICE_TYPES    = [4, 6, 8, 10, 12, 20, 100];
 const rollDice      = (sides) => Math.floor(Math.random() * sides) + 1;
-const rollMultiple  = (count, sides) => Array.from({ length: count }, () => rollDice(sides));
+const MAX_POOL_DICE = 20;
+const DICE_POPUP_MS = 3500;   // how long someone else's roll stays on screen after the dice settle
+const poolLabel = (pool, mod) => {
+    const parts = DICE_TYPES.filter((s) => pool[s]).map((s) => `${pool[s] > 1 ? pool[s] : ''}d${s}`);
+    return parts.join('+') + (mod ? (mod > 0 ? `+${mod}` : `${mod}`) : '');
+};
 const TOKEN_STAT_KEYS = [['str', 'СИЛ'], ['dex', 'СПР'], ['con', 'ТІЛ'], ['int', 'ІНТ'], ['wis', 'МУД'], ['chr', 'ХАР']];
 
 function extractVideoId(url) {
@@ -518,8 +525,15 @@ const GameTable = () => {
     const [dragging,      setDragging]      = useState(null);
     const [resizing,      setResizing]      = useState(null);
     const [diceLog,       setDiceLog]       = useState([]);
-    const [diceCount,     setDiceCount]     = useState(1);
+    const [dicePool,      setDicePool]      = useState({});   // { sides: count } picked in the dice drawer
     const [diceModifier,  setDiceModifier]  = useState(0);
+    const [diceColor,     setDiceColor]     = useState(() => localStorage.getItem('diceColor') || DICE_COLORS[0]);
+    const [diceSound,     setDiceSound]     = useState(() => localStorage.getItem('diceSound') !== 'off');
+    const [diceRolling,   setDiceRolling]   = useState(false);
+    const [lastRoll,      setLastRoll]      = useState(null); // own last roll, shown under the tray once the dice settle
+    const [dicePopup,     setDicePopup]     = useState(null); // someone else's roll, shown in a small tray in the corner
+    const [popupSettled,  setPopupSettled]  = useState(false);
+    const diceTrayRef  = useRef(null);
     const [grid,          setGrid]          = useState(GRID_DEFAULTS);
     const [isUploading,    setIsUploading]   = useState(false);
     const [sessionPlayers, setSessionPlayers] = useState([]); // { user_id, username, character_id, character_name, character_avatar, hp_current, hp_max }
@@ -725,6 +739,10 @@ const GameTable = () => {
                 break;
             case 'roll_dice':
                 setDiceLog((prev) => [data.payload, ...prev].slice(0, 50));
+                if (data.payload.pool?.length && data.payload.user_id !== currentUserIdRef.current) {
+                    setPopupSettled(false);
+                    setDicePopup({ ...data.payload, key: Date.now() });
+                }
                 break;
             case 'add_scene':
                 setScenes((prev) => [...prev, data.payload]);
@@ -1620,16 +1638,44 @@ const GameTable = () => {
         setRenameValue('');
     };
 
-    const handleRoll = (sides) => {
-        const count = Math.min(Math.max(diceCount, 1), 20);
-        const rolls = rollMultiple(count, sides);
-        const sum = rolls.reduce((a, b) => a + b, 0);
-        const result = sum + diceModifier;
-        const label = `${count > 1 ? count : ''}d${sides}${diceModifier ? (diceModifier > 0 ? `+${diceModifier}` : diceModifier) : ''}`;
-        wsSend('roll_dice', {
-            dice: label, rolls, result, time: new Date().toLocaleTimeString(),
-        });
+    const poolSize = Object.values(dicePool).reduce((a, b) => a + b, 0);
+
+    const addToPool = (sides, delta) => setDicePool((prev) => {
+        const size = Object.values(prev).reduce((a, b) => a + b, 0);
+        if (delta > 0 && size >= MAX_POOL_DICE) return prev;
+        const next = Math.max((prev[sides] || 0) + delta, 0);
+        const copy = { ...prev };
+        if (next) copy[sides] = next; else delete copy[sides];
+        return copy;
+    });
+
+    const pickDiceColor = (c) => { setDiceColor(c); localStorage.setItem('diceColor', c); };
+    const toggleDiceSound = () => setDiceSound((on) => { localStorage.setItem('diceSound', on ? 'off' : 'on'); return !on; });
+
+    // Numbers are rolled here, as before; the 3D throw only animates them.
+    const handleRoll = () => {
+        if (!poolSize || diceRolling) return;
+        const pool = DICE_TYPES.flatMap((sides) =>
+            Array.from({ length: dicePool[sides] || 0 }, () => ({ sides, value: rollDice(sides) })));
+        const rolls = pool.map((d) => d.value);
+        const result = rolls.reduce((a, b) => a + b, 0) + diceModifier;
+        const entry = {
+            dice: poolLabel(dicePool, diceModifier), rolls, result, pool, color: diceColor,
+            modifier: diceModifier, time: new Date().toLocaleTimeString(),
+        };
+        setDiceRolling(true);
+        setLastRoll(null);
+        wsSend('roll_dice', entry);
+        const shown = diceTrayRef.current ? diceTrayRef.current.roll(pool) : Promise.resolve();
+        shown.finally(() => { setDiceRolling(false); setLastRoll(entry); });
     };
+
+    // Someone else's roll: throw it in the corner tray, then hide it after a pause.
+    useEffect(() => {
+        if (!popupSettled) return;
+        const t = setTimeout(() => setDicePopup(null), DICE_POPUP_MS);
+        return () => clearTimeout(t);
+    }, [popupSettled, dicePopup?.key]);
 
     // ── Image/token upload ────────────────────────────────────────────────────
     const handleImageUpload = async (e) => {
@@ -2785,20 +2831,57 @@ const GameTable = () => {
                                     <div className="gt-dock-head">
                                         <h3>Кубики {isMaster && <small>твої кидки бачиш тільки ти</small>}</h3>
                                         <div className="gt-dock-actions">
-                                            <label className="gt-inline-field">К-сть
-                                                <input type="number" min="1" max="20" className="rm-input sm" value={diceCount}
-                                                    onChange={(e) => setDiceCount(Math.min(Math.max(parseInt(e.target.value) || 1, 1), 20))} />
-                                            </label>
-                                            <label className="gt-inline-field">Мод.
-                                                <input type="number" className="rm-input sm" value={diceModifier}
-                                                    onChange={(e) => setDiceModifier(parseInt(e.target.value) || 0)} />
-                                            </label>
+                                            <button type="button" className={`rm-btn sq ${diceSound ? '' : 'on'}`} onClick={toggleDiceSound}
+                                                aria-pressed={!diceSound} title={diceSound ? 'Вимкнути звук кубиків' : 'Увімкнути звук кубиків'}>
+                                                {diceSound ? '🔊' : '🔇'}
+                                            </button>
+                                            <div className="gt-swatches" role="radiogroup" aria-label="Колір кубиків">
+                                                {DICE_COLORS.map((c) => (
+                                                    <button key={c} type="button" role="radio" aria-checked={diceColor === c}
+                                                        className={`gt-swatch ${diceColor === c ? 'on' : ''}`} style={{ background: c }}
+                                                        onClick={() => pickDiceColor(c)} title="Колір твоїх кубиків" />
+                                                ))}
+                                            </div>
                                         </div>
                                     </div>
-                                    <div className="gt-dice-grid">
-                                        {DICE_TYPES.map((sides) => (
-                                            <button key={sides} className="rm-btn" onClick={() => handleRoll(sides)}>d{sides}</button>
-                                        ))}
+                                    <div className="gt-dice-room">
+                                        <div className="gt-dice-pick">
+                                            <div className="gt-dice-grid">
+                                                {DICE_TYPES.map((sides) => (
+                                                    <button key={sides} type="button" className={`rm-btn ${dicePool[sides] ? 'on' : ''}`}
+                                                        onClick={() => addToPool(sides, 1)}
+                                                        onContextMenu={(e) => { e.preventDefault(); addToPool(sides, -1); }}
+                                                        title="Клік — додати, правий клік — прибрати">
+                                                        d{sides}
+                                                        {dicePool[sides] > 0 && <span className="gt-dice-count">{dicePool[sides]}</span>}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <div className="gt-dice-pool">
+                                                {poolSize ? poolLabel(dicePool, diceModifier) : <span className="rm-muted">Обери кубики</span>}
+                                            </div>
+                                            <div className="gt-dice-controls">
+                                                <label className="gt-inline-field">Мод.
+                                                    <input type="number" className="rm-input sm" value={diceModifier}
+                                                        onChange={(e) => setDiceModifier(parseInt(e.target.value) || 0)} />
+                                                </label>
+                                                <button type="button" className="rm-btn" onClick={() => setDicePool({})} disabled={!poolSize}>Очистити</button>
+                                            </div>
+                                            <button type="button" className="rm-btn primary gt-dice-throw" onClick={handleRoll}
+                                                disabled={!poolSize || diceRolling}>
+                                                {diceRolling ? 'Котяться…' : '🎲 Кинути'}
+                                            </button>
+                                        </div>
+                                        <div className="gt-dice-tray-wrap">
+                                            <DiceTray ref={diceTrayRef} color={diceColor} sound={diceSound} className="gt-dice-tray" />
+                                            {lastRoll && (
+                                                <div className="gt-dice-result">
+                                                    <span>{lastRoll.dice}</span>
+                                                    <span className="gt-dice-rolls">[{lastRoll.rolls.join(', ')}]{lastRoll.modifier ? ` ${lastRoll.modifier > 0 ? '+' : '−'} ${Math.abs(lastRoll.modifier)}` : ''}</span>
+                                                    <b>= {lastRoll.result}</b>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </>)}
 
@@ -2858,6 +2941,19 @@ const GameTable = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Someone else's roll — a small tray in the corner, hidden after the dice settle */}
+            {dicePopup && (
+                <div className="gt-dice-popup" key={dicePopup.key} role="status" aria-live="polite">
+                    <div className="gt-dice-popup-head">
+                        <span className="gt-dice-popup-name">🎲 {dicePopup.user}</span>
+                        <span className="rm-muted">{dicePopup.dice}</span>
+                    </div>
+                    <DiceTray autoRoll={dicePopup.pool} onSettled={() => setPopupSettled(true)} scale={60} sound={diceSound}
+                        color={dicePopup.color || DICE_COLORS[0]} className="gt-dice-popup-tray" />
+                    <div className={`gt-dice-popup-result ${popupSettled ? 'on' : ''}`}>= {dicePopup.result}</div>
+                </div>
+            )}
 
             {/* Hidden YouTube player — renders after session loads */}
             <div ref={ytDivRef} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none', overflow: 'hidden', bottom: 0, left: 0 }} />

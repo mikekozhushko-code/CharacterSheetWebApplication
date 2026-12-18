@@ -731,3 +731,53 @@
 /* Фон сцени, який завантажує майстер (замість коричневого кольору) */
 .gt-viewport { background-position: center; background-size: cover; background-repeat: no-repeat; }
 .gt-bg-thumb { width: 52px; height: 30px; border: 1px solid var(--line-soft); border-radius: 6px; background: center / cover no-repeat; }
+
+/* ===================================================================
+   3D-КУБИКИ: панель «Кубики» (набір + лоток) і спливний чужий кидок
+   =================================================================== */
+.gt-dice-room { display: flex; gap: 12px; align-items: stretch; }
+.gt-dice-pick { width: 250px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.gt-dice-pick .gt-dice-grid { grid-template-columns: repeat(4, 1fr); }
+.gt-dice-grid .rm-btn { position: relative; font-size: 18px; }
+.gt-dice-grid .rm-btn.on { background: var(--gold); color: #2a1300; }
+.gt-dice-count {
+    position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 10px; background: var(--rm-red); color: #fff; font-size: 13px; line-height: 20px;
+}
+.gt-dice-pool { min-height: 24px; font-size: 19px; color: var(--gold); overflow-wrap: anywhere; }
+.gt-dice-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gt-dice-throw { min-height: 42px; font-size: 20px; }
+.gt-dice-pick .rm-btn:disabled { opacity: 0.45; cursor: default; }
+
+.gt-dice-tray-wrap { position: relative; flex: 1; min-width: 0; }
+.gt-dice-tray {
+    position: relative; width: 100%; height: 230px; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: radial-gradient(ellipse at center, #2c5a34 0%, #173a1f 70%, #0f2614 100%);
+    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7);
+}
+.gt-dice-tray canvas, .gt-dice-popup-tray canvas { display: block; width: 100% !important; height: 100% !important; }
+.gt-dice-result {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    display: flex; align-items: baseline; gap: 10px; padding: 4px 14px;
+    border-radius: 8px; background: rgba(0, 0, 0, 0.65); white-space: nowrap;
+    font-size: 18px; color: var(--muted); pointer-events: none; animation: rm-up 0.18s ease;
+}
+.gt-dice-result b { font-size: 26px; font-weight: 400; color: var(--gold); }
+.gt-dice-rolls { font-size: 15px; }
+
+.gt-dice-popup {
+    position: fixed; top: 90px; right: 290px; z-index: 60; width: 300px;
+    padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--rm-fill); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    animation: gt-pop 0.18s ease; pointer-events: none;
+}
+@keyframes gt-pop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.gt-dice-popup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 17px; }
+.gt-dice-popup-name { color: var(--gold); font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-dice-popup-tray {
+    position: relative; height: 170px; overflow: hidden; border-radius: 8px;
+    background: radial-gradient(ellipse at center, #2c5a34 0%, #173a1f 70%, #0f2614 100%);
+}
+.gt-dice-popup-result { margin-top: 6px; text-align: center; font-size: 28px; color: var(--gold); opacity: 0; transition: opacity 0.2s; }
+.gt-dice-popup-result.on { opacity: 1; }
