@@ -62,6 +62,47 @@ const IconButton = ({ onClick, title, children }) => (
     </button>
 );
 
+/** Down-arrow-into-tray icon (SVG: emoji glyphs aren't in the site font). */
+const IconDownload = () => (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M4 20h16" />
+    </svg>
+);
+
+/** File name for a character download: its name without characters file systems dislike. */
+const characterFileName = (name, ext) => `${(name || 'character').replace(/[\\/:*?"<>|]+/g, '').trim() || 'character'}.${ext}`;
+
+/** Saves a Blob as a file download. */
+const downloadBlob = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+};
+
+/** Fetches an image and returns it as a data: URL (null if it can't be loaded). */
+const imageAsDataUrl = async (src) => {
+    if (!src) return null;
+    try {
+        const res = await fetch(mediaUrl(src));
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        return await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload  = () => resolve(reader.result);
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(blob);
+        });
+    } catch {
+        return null;
+    }
+};
+
 // ─── Editable info row ────────────────────────────────────────────────────────
 
 const InfoRow = ({ icon, label, value, fallback, editable = true, onSave, onEdit, type = 'text' }) => {
@@ -212,8 +253,9 @@ const DURATION_OPTIONS = [
 ];
 
 /** Generates a shareable read-only link for a character. */
-const ShareModal = ({ characterId, onClose, t }) => {
+const ShareModal = ({ characterId, onClose, t, language }) => {
     const [duration, setDuration]         = useState('24h');
+    const [htmlBusy, setHtmlBusy]         = useState(false);
     const [generatedUrl, setGeneratedUrl] = useState(null);
     const [isLoading, setIsLoading]       = useState(false);
     const [copied, setCopied]             = useState(false);
@@ -230,6 +272,26 @@ const ShareModal = ({ characterId, onClose, t }) => {
             console.error('Share token error:', err);
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    /** Builds a standalone .html sheet in the browser (spell texts and translations live here). */
+    const handleDownloadHtml = async () => {
+        setHtmlBusy(true);
+        setError('');
+        try {
+            const [{ data: character }, { buildCharacterHtml }] = await Promise.all([
+                authApi.get(`/character-info/${characterId}/`),
+                import('../utils/characterHtml.jsx'),
+            ]);
+            const avatarDataUrl = await imageAsDataUrl(character.avatar);
+            const html = buildCharacterHtml(character, { t, language, avatarDataUrl });
+            downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), characterFileName(character.name, 'html'));
+        } catch (err) {
+            console.error('HTML export error:', err);
+            setError(t('pfHtmlError'));
+        } finally {
+            setHtmlBusy(false);
         }
     };
 
@@ -268,6 +330,12 @@ const ShareModal = ({ characterId, onClose, t }) => {
                 : <button type="button" className="pf-btn-big" onClick={() => setGeneratedUrl(null)}>
                       Generate New
                   </button>}
+
+            <div className="pf-share-or"><span>{t('pfOr')}</span></div>
+            <button type="button" className="pf-btn-big pf-btn-html" onClick={handleDownloadHtml} disabled={htmlBusy}>
+                {htmlBusy ? '...' : t('pfDownloadHtml')}
+            </button>
+            <p className="pf-share-hint">{t('pfDownloadHtmlHint')}</p>
         </Modal>
     );
 };
@@ -317,7 +385,9 @@ const Profile = () => {
     const [masterSessions, setMasterSessions] = useState([]);
     const [joinedSessions, setJoinedSessions] = useState([]);
     const [activeTab, setActiveTab]         = useState('your'); // 'your' | 'joined'
-    const [modal, setModal]                 = useState(null);   // 'create' | 'connect' | 'password' | {share: id}
+    const [modal, setModal]                 = useState(null);   // 'create' | 'connect' | 'password' | {share: id} | {importError: msg}
+    const [importing, setImporting]         = useState(false);
+    const importInputRef = useRef(null);
 
     useEffect(() => {
         authApi.get('/profile/')
@@ -358,6 +428,39 @@ const Profile = () => {
             navigate(`/character-info/${res.data.id}/edit`);
         } catch (error) {
             console.error('Create character error:', error);
+        }
+    };
+
+    /** Downloads the character as a .json file (the API needs the auth header, so no plain link). */
+    const handleExportCharacter = async (e, char) => {
+        e.stopPropagation();
+        try {
+            const res = await authApi.get(`/characters/${char.id}/export/`, { responseType: 'blob' });
+            downloadBlob(new Blob([res.data], { type: 'application/json' }), characterFileName(char.name, 'json'));
+        } catch (err) {
+            console.error('Export character error:', err);
+            setModal({ importError: t('pfExportError') });
+        }
+    };
+
+    /** Creates a new character from an exported .json file, then refreshes the list. */
+    const handleImportFile = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';            // allow picking the same file again
+        if (!file) return;
+        setImporting(true);
+        try {
+            const fd = new FormData();
+            fd.append('file', file);
+            await authApi.post('/characters/import/', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+            const res = await authApi.get('/profile/');
+            setUser(res.data);
+        } catch (err) {
+            console.error('Import character error:', err.response?.data || err);
+            const msg = err.response?.data?.error || '';
+            setModal({ importError: msg.startsWith('Too many') ? t('pfImportLimit') : t('pfImportBadFile') });
+        } finally {
+            setImporting(false);
         }
     };
 
@@ -523,12 +626,17 @@ const Profile = () => {
                                                 : t(char.class_type?.toLowerCase())}
                                         </span>
                                     </span>
-                                    <IconButton
-                                        title={t('pfShare')}
-                                        onClick={e => { e.stopPropagation(); setModal({ share: char.id }); }}
-                                    >
-                                        <span className="pf-share-ico">🔗</span>
-                                    </IconButton>
+                                    <div className="pf-char-actions">
+                                        <IconButton title={t('pfExport')} onClick={e => handleExportCharacter(e, char)}>
+                                            <IconDownload />
+                                        </IconButton>
+                                        <IconButton
+                                            title={t('pfShare')}
+                                            onClick={e => { e.stopPropagation(); setModal({ share: char.id }); }}
+                                        >
+                                            <span className="pf-share-ico">🔗</span>
+                                        </IconButton>
+                                    </div>
                                 </div>
                             </div>
                         ))}
@@ -536,6 +644,12 @@ const Profile = () => {
                             <span className="pf-char-plus">+</span>
                             <span className="pf-char-new-text">{t('forgeLegend')}</span>
                         </button>
+                        <button type="button" className="pf-char pf-char-new" disabled={importing}
+                            onClick={() => importInputRef.current?.click()}>
+                            <span className="pf-char-plus pf-char-import-ico"><IconDownload /></span>
+                            <span className="pf-char-new-text">{importing ? t('pfImporting') : t('pfImport')}</span>
+                        </button>
+                        <input ref={importInputRef} type="file" accept=".json,application/json" hidden onChange={handleImportFile} />
                     </div>
                 </section>
             </main>
@@ -543,7 +657,13 @@ const Profile = () => {
             {modal === 'create'   && <CreateRoomModal onClose={() => setModal(null)} t={t} />}
             {modal === 'connect'  && <ConnectRoomModal onClose={() => setModal(null)} t={t} />}
             {modal === 'password' && <ChangePasswordModal email={user.email} onClose={() => setModal(null)} t={t} />}
-            {modal?.share && <ShareModal characterId={modal.share} onClose={() => setModal(null)} t={t} />}
+            {modal?.importError && (
+                <Modal title={t('pfImportErrorTitle')} onClose={() => setModal(null)}>
+                    <p className="pf-import-msg">{modal.importError}</p>
+                    <button type="button" className="pf-btn-outline pf-import-ok" onClick={() => setModal(null)}>OK</button>
+                </Modal>
+            )}
+            {modal?.share && <ShareModal characterId={modal.share} onClose={() => setModal(null)} t={t} language={language} />}
 
             <Footer />
         </div>

@@ -7,6 +7,14 @@ from django.utils import timezone
 from datetime import timedelta
 from .models import Character, ShareToken
 from .serializers import CharacterSerializer
+from .export_import import (
+    MAX_IMPORT_BYTES, ImportFileError, build_export, parse_import,
+)
+from rest_framework.parsers import MultiPartParser
+from django.utils.text import slugify
+import json
+
+MAX_CHARACTERS_PER_USER = 12
 
 
 # Create your views here.
@@ -16,8 +24,8 @@ class CharacterCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if Character.objects.filter(owner=user).count() >= 12:
-            raise ValidationError({"error": "Too many characters (max 12)"})
+        if Character.objects.filter(owner=user).count() >= MAX_CHARACTERS_PER_USER:
+            raise ValidationError({"error": f"Too many characters (max {MAX_CHARACTERS_PER_USER})"})
         serializer.save(owner=user)
 
 class CharacterListView(generics.ListAPIView):
@@ -107,3 +115,49 @@ class SharedCharacterView(APIView):
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class CharacterExportView(APIView):
+    """GET → the character as a downloadable JSON file."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        character = Character.objects.filter(owner=request.user, pk=pk).first()
+        if character is None:
+            return Response({"error": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+        response = Response(build_export(character))
+        filename = slugify(character.name or "", allow_unicode=False) or f"character-{character.pk}"
+        response["Content-Disposition"] = f'attachment; filename="{filename}.json"'
+        return response
+
+
+class CharacterImportView(APIView):
+    """POST multipart `file` (an exported .json) → creates a new character for the user."""
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        upload = request.FILES.get("file")
+        if upload is None:
+            return Response({"error": "No file uploaded."}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > MAX_IMPORT_BYTES:
+            return Response({"error": "The file is too large."}, status=status.HTTP_400_BAD_REQUEST)
+        if Character.objects.filter(owner=request.user).count() >= MAX_CHARACTERS_PER_USER:
+            return Response({"error": f"Too many characters (max {MAX_CHARACTERS_PER_USER})"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            payload = json.loads(upload.read().decode("utf-8"))
+            data, avatar_file = parse_import(payload)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return Response({"error": "The file is not valid JSON."}, status=status.HTTP_400_BAD_REQUEST)
+        except ImportFileError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if avatar_file is not None:
+            data["avatar"] = avatar_file
+        serializer = CharacterSerializer(data=data)
+        if not serializer.is_valid():
+            return Response({"error": "The character data in the file is invalid.", "details": serializer.errors},
+                            status=status.HTTP_400_BAD_REQUEST)
+        character = serializer.save(owner=request.user)
+        return Response(CharacterSerializer(character, context={"request": request}).data,
+                        status=status.HTTP_201_CREATED)

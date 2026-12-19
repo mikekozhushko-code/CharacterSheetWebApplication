@@ -448,3 +448,19 @@
 @media (prefers-reduced-motion: reduce) {
     .pf-page * { transition: none !important; }
 }
+
+/* ---------- Експорт / імпорт персонажа ---------- */
+.pf-char-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.pf-char-actions .pf-pen { color: #fff; }
+.pf-char-import-ico { display: flex; }
+.pf-char-import-ico svg { width: 44px; height: 44px; }
+.pf-char-new:disabled { opacity: .6; cursor: progress; }
+.pf-import-msg { text-align: center; font-size: 18px; line-height: 1.4; margin: 0 0 18px; }
+.pf-import-ok { display: block; margin: 0 auto; min-width: 120px; }
+
+/* ---------- Поділитися: HTML-сторінка ---------- */
+.pf-share-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: var(--pf-muted); font-size: 14px; }
+.pf-share-or::before, .pf-share-or::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .4; }
+.pf-btn-html { background: transparent; color: var(--pf-gold); border: 1px solid var(--pf-gold); }
+.pf-btn-html:disabled { opacity: .6; cursor: progress; }
+.pf-share-hint { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--pf-muted); }

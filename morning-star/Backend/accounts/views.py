@@ -66,7 +66,9 @@ class ProfileView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_object(self):
-        return self.request.user.profile
+        # Users made outside registration (createsuperuser, admin) may predate the signal.
+        profile, _ = Profile.objects.get_or_create(user=self.request.user)
+        return profile
 
 class CheckUniqueView(APIView):
     permission_classes = [AllowAny]
@@ -191,7 +193,7 @@ class GoogleAuthView(APIView):
                 )
                 user.set_unusable_password()
                 user.save()
-                Profile.objects.create(user=user)
+                Profile.objects.get_or_create(user=user)  # the post_save signal normally made it already
 
         refresh = RefreshToken.for_user(user)
         return Response({"access": str(refresh.access_token), "refresh": str(refresh)})

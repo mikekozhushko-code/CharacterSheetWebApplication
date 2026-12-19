@@ -33,7 +33,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             is_player=validate_data.get("is_player", True),
             is_dm=validate_data.get("is_dm", False),
         )
-        Profile.objects.create(user=user)
+        Profile.objects.get_or_create(user=user)  # the post_save signal normally made it already
         return user
 
 class ProfileSerializer(serializers.ModelSerializer):
