@@ -27,7 +27,10 @@ class Character(models.Model):
     wis = models.IntegerField(default=10)
     chr = models.IntegerField(default=10)
 
-    # Save Bonus
+    # Saving throw proficiencies: ability ids ("str", "dex", ...) whose save adds `prof`.
+    save_proficiencies = models.JSONField(default=list, blank=True)
+
+    # Legacy manual save bonuses — no longer used, the save is computed in the serializer.
     str_save = models.IntegerField(default=0)
     dex_save = models.IntegerField(default=0)
     con_save = models.IntegerField(default=0)

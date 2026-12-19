@@ -245,11 +245,6 @@
 .char-info-wrapper .cs-roll{margin-top:10px;padding:8px 10px;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-size:18px}
 
 /* навички */
-.char-info-wrapper .cs-list{display:flex;flex-direction:column;gap:8px}
-.char-info-wrapper .cs-skill{display:flex;align-items:center;gap:10px;height:40px;padding:0 0 0 14px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
-.char-info-wrapper .cs-skill-name{flex:1;font-size:22px}
-.char-info-wrapper .cs-skill-ab{color:var(--muted);font-size:16px}
-.char-info-wrapper .cs-skill b{display:grid;place-items:center;width:52px;height:100%;border-left:1px solid var(--line);background:var(--panel-dark);font-size:22px;font-weight:400}
 
 /* спорядження, цілі, особистість */
 .char-info-wrapper .cs-top-row{display:grid;grid-template-columns:1fr 130px;gap:10px;margin-bottom:16px}
@@ -281,6 +276,8 @@
 /* =====================================================
    МОДАЛКИ (Grimoire, характеристики, HP, XP, гроші, редагування)
    ===================================================== */
+/* модалки рендеряться поза main — без цього інпути з width:100% вилазять за край */
+.char-info-wrapper .modal-overlay,.char-info-wrapper .modal-overlay *,.char-info-wrapper .modal-overlay *::before,.char-info-wrapper .modal-overlay *::after{box-sizing:border-box}
 .char-info-wrapper .modal-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,6,0,.78);backdrop-filter:blur(3px)}
 .char-info-wrapper .modal-content{width:min(440px,100%);max-height:90vh;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:var(--font);box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden}
 .char-info-wrapper .modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--header);border-bottom:1px solid var(--line)}
@@ -387,7 +384,6 @@
 .char-info-wrapper .score,
 .char-info-wrapper .chk,
 .char-info-wrapper .skill,
-.char-info-wrapper .cs-skill,
 .char-info-wrapper .q b,
 .char-info-wrapper .stat,
 .char-info-wrapper .armor,
@@ -398,7 +394,6 @@
 .char-info-wrapper .score:hover{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .char-info-wrapper .chk:hover,
 .char-info-wrapper .skill:hover,
-.char-info-wrapper .cs-skill:hover{filter:brightness(1.18)}
 .char-info-wrapper .q{cursor:pointer}
 .char-info-wrapper .q:hover b{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .char-info-wrapper .stat,
@@ -509,7 +504,7 @@
 .char-info-wrapper .cs-spell-head.cs-spell-head-3{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)}
 .char-info-wrapper .cs-readonly{white-space:pre-wrap;min-height:40px;padding:8px 10px;border:1px solid var(--line-soft);background:var(--panel-dark);font-size:18px;line-height:1.35;color:var(--text-soft)}
 .char-info-wrapper .cs-banner{text-align:center;padding:8px;background:var(--header);color:var(--gold);font-size:16px;letter-spacing:1px;border-bottom:1px solid var(--line-soft)}
-.cs-readonly-sheet .score,.cs-readonly-sheet .chk,.cs-readonly-sheet .skill,.cs-readonly-sheet .cs-skill,.cs-readonly-sheet .q,
+.cs-readonly-sheet .score,.cs-readonly-sheet .chk,.cs-readonly-sheet .skill,.cs-readonly-sheet .q,
 .cs-readonly-sheet .stat,.cs-readonly-sheet .armor,.cs-readonly-sheet .coin,.cs-readonly-sheet .hp,.cs-readonly-sheet .xp,
 .cs-readonly-sheet .avatar,.cs-readonly-sheet .who h1,.cs-readonly-sheet .who span{cursor:default}
 .cs-readonly-sheet .avatar::after{display:none}

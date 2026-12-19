@@ -155,13 +155,12 @@ const CalcNumpad = ({ onDigit, extraSlots = null }) => (
 
 // ─── Modals ───────────────────────────────────────────────────────────────────
 
-/** Edit a single ability score and its saving throw modifier. */
+/** Edit a single ability score. The saving throw is computed on the server. */
 const StatModal = ({ isOpen, onClose, stat, onSave, t }) => {
-    const [localVal, setLocalVal]   = useState(stat?.val ?? 10);
-    const [localSave, setLocalSave] = useState(stat?.save ?? 0);
+    const [localVal, setLocalVal] = useState(stat?.val ?? 10);
 
     useEffect(() => {
-        if (stat) { setLocalVal(stat.val); setLocalSave(stat.save); }
+        if (stat) setLocalVal(stat.val);
     }, [stat]);
 
     if (!isOpen || !stat) return null;
@@ -170,7 +169,7 @@ const StatModal = ({ isOpen, onClose, stat, onSave, t }) => {
     const displayMod = modifier >= 0 ? `+${modifier}` : String(modifier);
 
     const handleSave = () => {
-        onSave({ ...stat, val: parseInt(localVal, 10), mod: displayMod, save: localSave });
+        onSave({ ...stat, val: parseInt(localVal, 10), mod: displayMod });
         onClose();
     };
 
@@ -186,11 +185,6 @@ const StatModal = ({ isOpen, onClose, stat, onSave, t }) => {
                         <label>{t('score')}</label>
                         <input type="number" className="modal-input" value={localVal}
                             onChange={(e) => setLocalVal(e.target.value)}/>
-                    </div>
-                    <div className="modal-field">
-                        <label>{t('saveBonus')}</label>
-                        <input type="text" className="modal-input" value={localSave}
-                            onChange={(e) => setLocalSave(e.target.value)}/>
                     </div>
                 </div>
                 <div className="modal-footer">
@@ -638,9 +632,19 @@ const Character_info = () => {
             .catch((err) => console.error('Avatar upload error:', err.response?.data || err));
     };
 
-    /** Saves updated ability score + saving throw bonus to the server. */
+    /** Saves an updated ability score; modifier, save and skills are recomputed by the server. */
     const updateStat = (newStat) => {
-        patch({ [newStat.id]: newStat.val, [`${newStat.id}_save`]: newStat.save });
+        patch({ [newStat.id]: newStat.val });
+    };
+
+    /** Toggles saving throw proficiency for an ability ("str", "dex", ...). */
+    const toggleSaveProficiency = (abilityId) => {
+        if (!character) return;
+        const current = character.save_proficiencies ?? [];
+        const updated = current.includes(abilityId)
+            ? current.filter((a) => a !== abilityId)
+            : [...current, abilityId];
+        patch({ save_proficiencies: updated });
     };
 
     /** Toggles a skill proficiency and persists the updated proficiencies array. */
@@ -816,7 +820,6 @@ const Character_info = () => {
 
     const TABS = [
         { id: 'attacks',    label: t('tabAttacks') },
-        { id: 'skills',     label: t('skillsTitle') },
         { id: 'inventory',  label: t('tabItems')   },
         { id: 'appearance', label: t('tabLook')    },
         { id: 'goals',      label: t('tabGoals')   },
@@ -848,11 +851,11 @@ const Character_info = () => {
 
                 <div className="row">
                     <div className="chk" {...press(() => openStat(stat))}>
-                        <span>{t('check')}</span>
+                        <span>{t('modifier')}</span>
                         <b>{fmt(stat.mod)}</b>
                     </div>
-                    <div className="chk save" {...press(() => openStat(stat))}>
-                        <i className="dot"></i>
+                    <div className="chk save" {...press(() => toggleSaveProficiency(stat.id))}>
+                        <i className={`dot ${stat.proof ? 'on' : ''}`}></i>
                         <span>{t('savingThrow')}</span>
                         <b>{fmt(stat.save)}</b>
                     </div>
@@ -980,20 +983,6 @@ const Character_info = () => {
                                         onChange={(e) => setFeaturesNotes(e.target.value)}
                                         onBlur={() => updateField('features_notes', featuresNotes)}/>
                                 </>
-                            )}
-
-                            {/* Skills (all in one list) */}
-                            {activeTab === 'skills' && (
-                                <div className="cs-list">
-                                    {skills.map((s) => (
-                                        <div className="cs-skill" key={s.n} {...press(() => toggleSkillProficiency(s.n))}>
-                                            <i className={`dot ${s.proof ? 'on' : ''}`}></i>
-                                            <span className="cs-skill-name">{skillLabel(s)}</span>
-                                            <span className="cs-skill-ab">{t(statKey(s.id)).slice(0, 3).toUpperCase()}</span>
-                                            <b>{fmt(s.v)}</b>
-                                        </div>
-                                    ))}
-                                </div>
                             )}
 
                             {/* Items */}

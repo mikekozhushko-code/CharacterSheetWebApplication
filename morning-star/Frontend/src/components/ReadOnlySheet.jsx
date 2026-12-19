@@ -68,8 +68,8 @@ const ReadOnlySheet = ({ character, banner }) => {
                     <div className="score">{stat.val}</div>
                 </div>
                 <div className="row">
-                    <div className="chk"><span>{t('check')}</span><b>{fmt(stat.mod)}</b></div>
-                    <div className="chk save"><i className="dot"></i><span>{t('savingThrow')}</span><b>{fmt(stat.save)}</b></div>
+                    <div className="chk"><span>{t('modifier')}</span><b>{fmt(stat.mod)}</b></div>
+                    <div className="chk save"><i className={`dot ${stat.proof ? 'on' : ''}`}></i><span>{t('savingThrow')}</span><b>{fmt(stat.save)}</b></div>
                 </div>
                 {skills.filter((s) => s.id === abilityId).map((skill) => (
                     <div className="skill" key={skill.n}>
@@ -131,7 +131,6 @@ const ReadOnlySheet = ({ character, banner }) => {
 
     const TABS = [
         { id: 'attacks',    label: t('tabAttacks') },
-        { id: 'skills',     label: t('skillsTitle') },
         { id: 'inventory',  label: t('tabItems')   },
         { id: 'appearance', label: t('tabLook')    },
         { id: 'goals',      label: t('tabGoals')   },
@@ -222,19 +221,6 @@ const ReadOnlySheet = ({ character, banner }) => {
                                     <h5>{t('featuresAndTraits')}</h5>
                                     <ReadOnlyText text={character.features_notes} />
                                 </>
-                            )}
-
-                            {activeTab === 'skills' && (
-                                <div className="cs-list">
-                                    {skills.map((s) => (
-                                        <div className="cs-skill" key={s.n}>
-                                            <i className={`dot ${s.proof ? 'on' : ''}`}></i>
-                                            <span className="cs-skill-name">{skillLabel(s)}</span>
-                                            <span className="cs-skill-ab">{t(statKey(s.id)).slice(0, 3).toUpperCase()}</span>
-                                            <b>{fmt(s.v)}</b>
-                                        </div>
-                                    ))}
-                                </div>
                             )}
 
                             {activeTab === 'inventory' && (

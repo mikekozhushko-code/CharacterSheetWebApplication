@@ -55,7 +55,7 @@ export const translations = {
 
         // --- Навички (Skills) ---
         skillsTitle: "Skills",
-        check: "Check",
+        modifier: "Mod.",
         savingThrow: "Saving Throw",
         passiveSenses: "Passive Senses",
         passivePerception: "Passive Perception",
@@ -331,7 +331,7 @@ export const translations = {
 
         // --- Навички (Skills) ---
         skillsTitle: "Навички",
-        check: "Перевірка",
+        modifier: "Мод.",
         savingThrow: "Рятівний кидок",
         passiveSenses: "Пасивні чуття",
         passivePerception: "Пасивна уважність",

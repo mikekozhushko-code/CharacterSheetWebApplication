@@ -64,48 +64,59 @@ class CharacterSerializer(serializers.ModelSerializer):
 
         return result
 
+    def get_save(self, obj, ability: str) -> int:
+        """Saving throw = ability modifier + proficiency bonus if the character is proficient in it."""
+        bonus = obj.prof if ability in (obj.save_proficiencies or []) else 0
+        return self.get_modifier(getattr(obj, ability)) + bonus
+
     def get_stats(self, obj):
         return [
             {
                 "id": "str",
                 "name": "Strength",
                 "val": obj.str,
-                "save": obj.str_save,
+                "save": self.get_save(obj, "str"),
+                "proof": "str" in (obj.save_proficiencies or []),
                 "mod": self.get_modifier(obj.str),
             },
             {
                 "id": "dex",
                 "name": "Dexterity",
                 "val": obj.dex,
-                "save": obj.dex_save,
+                "save": self.get_save(obj, "dex"),
+                "proof": "dex" in (obj.save_proficiencies or []),
                 "mod": self.get_modifier(obj.dex),
             },
             {
                 "id": "con",
                 "name": "Constitution",
                 "val": obj.con,
-                "save": obj.con_save,
+                "save": self.get_save(obj, "con"),
+                "proof": "con" in (obj.save_proficiencies or []),
                 "mod": self.get_modifier(obj.con),
             },
             {
                 "id": "int",
                 "name": "Intelligence",
                 "val": obj.int,
-                "save": obj.int_save,
+                "save": self.get_save(obj, "int"),
+                "proof": "int" in (obj.save_proficiencies or []),
                 "mod": self.get_modifier(obj.int),
             },
             {
                 "id": "wis",
                 "name": "Wisdom",
                 "val": obj.wis,
-                "save": obj.wis_save,
+                "save": self.get_save(obj, "wis"),
+                "proof": "wis" in (obj.save_proficiencies or []),
                 "mod": self.get_modifier(obj.wis),
             },
             {
                 "id": "chr",
                 "name": "Charisma",
                 "val": obj.chr,
-                "save": obj.chr_save,
+                "save": self.get_save(obj, "chr"),
+                "proof": "chr" in (obj.save_proficiencies or []),
                 "mod": self.get_modifier(obj.chr),
             },
         ]
