@@ -35,6 +35,18 @@ const ReadOnlyText = ({ text }) => (
     <p className="cs-readonly">{text || '—'}</p>
 );
 
+/** Titled text sections, read-only. */
+const ReadOnlySections = ({ sections }) => (
+    <>
+        {(sections ?? []).map((sec) => (
+            <div className="cs-section" key={sec.id}>
+                {sec.title && <h4 className="cs-section-title-ro">{sec.title}</h4>}
+                <ReadOnlyText text={sec.content} />
+            </div>
+        ))}
+    </>
+);
+
 const ReadOnlySheet = ({ character, banner }) => {
     const { t, language } = useLanguage();
     const [activeTab, setActiveTab]           = useState('attacks');
@@ -92,9 +104,9 @@ const ReadOnlySheet = ({ character, banner }) => {
                 <div className="cs-tier-head">
                     <span className="cs-badge">{isCantrip ? 'C' : level}</span>
                     <span className="cs-tier-title">{isCantrip ? t('cantrips') : `${t('level')} ${level}`}</span>
-                    {!isCantrip && slots && (
+                    {!isCantrip && (slots?.max || 0) > 0 && (
                         <div className="cs-slots">
-                            {Array.from({ length: 4 }).map((_, i) => (
+                            {Array.from({ length: slots.max }).map((_, i) => (
                                 <span key={i} className={`cs-slot ${i < (slots.used || 0) ? 'used' : ''}`} />
                             ))}
                         </div>
@@ -132,9 +144,6 @@ const ReadOnlySheet = ({ character, banner }) => {
     const TABS = [
         { id: 'attacks',    label: t('tabAttacks') },
         { id: 'inventory',  label: t('tabItems')   },
-        { id: 'appearance', label: t('tabLook')    },
-        { id: 'goals',      label: t('tabGoals')   },
-        { id: 'notes',      label: t('tabNotes')   },
         { id: 'spells',     label: t('tabSpells')  },
     ];
 
@@ -197,6 +206,11 @@ const ReadOnlySheet = ({ character, banner }) => {
                                     {label}
                                 </button>
                             ))}
+                            {(character.custom_tabs ?? []).map((tab) => (
+                                <button key={tab.id} role="tab" aria-selected={activeTab === `custom:${tab.id}`} onClick={() => setActiveTab(`custom:${tab.id}`)}>
+                                    {tab.title || t('newTab')}
+                                </button>
+                            ))}
                         </nav>
 
                         <div className="panel">
@@ -216,26 +230,30 @@ const ReadOnlySheet = ({ character, banner }) => {
                                             </div>
                                         </div>
                                     ))}
-                                    <h4>{t('atkAndSpellcasting')}</h4>
-                                    <ReadOnlyText text={character.attack_notes} />
-                                    <h5>{t('featuresAndTraits')}</h5>
-                                    <ReadOnlyText text={character.features_notes} />
+                                    <ReadOnlySections sections={character.attack_sections} />
                                 </>
                             )}
 
                             {activeTab === 'inventory' && (
                                 <>
-                                    <h4>{t('equipment')}</h4>
-                                    <ReadOnlyText text={character.inventory} />
-                                    <h4>{t('treasures')}</h4>
-                                    <ReadOnlyText text={character.treasure} />
+                                    <ReadOnlySections sections={character.inventory_sections} />
                                 </>
                             )}
 
-                            {activeTab === 'appearance' && <ReadOnlyText text={character.appearance} />}
-                            {activeTab === 'goals'      && <ReadOnlyText text={character.goals} />}
-                            {activeTab === 'notes'      && <ReadOnlyText text={character.notes} />}
+                            {(character.custom_tabs ?? []).filter((tab) => activeTab === `custom:${tab.id}`).map((tab) => (
+                                <div key={tab.id}>
+                                    {(tab.sections ?? []).length === 0 && <ReadOnlyText text="" />}
+                                    <ReadOnlySections sections={tab.sections} />
+                                </div>
+                            ))}
 
+                            {activeTab === 'spells' && (
+                                <div className="cs-spellcasting">
+                                    <div className="cs-sc-cell"><b className="cs-sc-value">{char.spellAbility ? t(statKey(char.spellAbility)) : '—'}</b><span>{t('spellAbility')}</span></div>
+                                    <div className="cs-sc-cell"><b className="cs-sc-value">{char.spellSaveDc ?? '—'}</b><span>{t('spellSaveDc')}</span></div>
+                                    <div className="cs-sc-cell"><b className="cs-sc-value">{char.spellAttack == null ? '—' : fmt(char.spellAttack)}</b><span>{t('spellAttack')}</span></div>
+                                </div>
+                            )}
                             {activeTab === 'spells' && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((lvl) => renderSpellTier(lvl))}
                         </div>
                     </div>

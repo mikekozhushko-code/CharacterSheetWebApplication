@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from math import floor
-from .models import Character
+from .models import Character, MAX_SLOTS_PER_LEVEL
 
 class CharacterSerializer(serializers.ModelSerializer):
     stats = serializers.SerializerMethodField()
@@ -20,6 +20,67 @@ class CharacterSerializer(serializers.ModelSerializer):
         #     "str",
         # ]
         exclude = ["owner", "created_at", "update_at"]
+
+    MAX_CUSTOM_TABS = 100
+    MAX_TAB_SECTIONS = 100
+    MAX_TITLE = 60
+
+    def _clean_sections(self, sections):
+        if not isinstance(sections, list):
+            raise serializers.ValidationError("Tab sections must be a list.")
+        if len(sections) > self.MAX_TAB_SECTIONS:
+            raise serializers.ValidationError(f"At most {self.MAX_TAB_SECTIONS} sections per tab.")
+        cleaned = []
+        for sec in sections:
+            if not isinstance(sec, dict) or not str(sec.get("id", "")).strip():
+                raise serializers.ValidationError("Each section needs an id.")
+            cleaned.append({
+                "id": str(sec["id"])[:40],
+                "title": str(sec.get("title") or "")[:self.MAX_TITLE],
+                "content": str(sec.get("content") or ""),
+            })
+        return cleaned
+
+    def validate_spell_slots(self, value):
+        """Always all levels 1-9, 0 <= max <= MAX_SLOTS_PER_LEVEL, 0 <= used <= max."""
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Expected an object.")
+        cleaned = {}
+        for lvl in range(1, 10):
+            slot = value.get(str(lvl)) or value.get(lvl) or {}
+            if not isinstance(slot, dict):
+                slot = {}
+            try:
+                mx = int(slot.get("max") or 0)
+                used = int(slot.get("used") or 0)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError(f"Level {lvl}: max/used must be numbers.")
+            mx = min(max(mx, 0), MAX_SLOTS_PER_LEVEL)
+            cleaned[str(lvl)] = {"max": mx, "used": min(max(used, 0), mx)}
+        return cleaned
+
+    def validate_attack_sections(self, value):
+        return self._clean_sections(value)
+
+    def validate_inventory_sections(self, value):
+        return self._clean_sections(value)
+
+    def validate_custom_tabs(self, value):
+        """Keep only well-formed {id, title, sections: [{id, title, content}]} entries."""
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Expected a list.")
+        if len(value) > self.MAX_CUSTOM_TABS:
+            raise serializers.ValidationError(f"At most {self.MAX_CUSTOM_TABS} tabs.")
+        cleaned = []
+        for tab in value:
+            if not isinstance(tab, dict) or not str(tab.get("id", "")).strip():
+                raise serializers.ValidationError("Each tab needs an id.")
+            cleaned.append({
+                "id": str(tab["id"])[:40],
+                "title": str(tab.get("title") or "")[:self.MAX_TITLE],
+                "sections": self._clean_sections(tab.get("sections") or []),
+            })
+        return cleaned
 
     def get_modifier(self, value: int) -> int:
         return floor((value - 10) // 2)
@@ -121,8 +182,20 @@ class CharacterSerializer(serializers.ModelSerializer):
             },
         ]
 
+    def get_spellcasting(self, obj):
+        """Spell save DC = 8 + prof + mod, spell attack = prof + mod; None until an ability is chosen."""
+        ability = obj.spellcasting_ability
+        if not ability:
+            return None, None
+        mod = self.get_modifier(getattr(obj, ability))
+        return 8 + obj.prof + mod, obj.prof + mod
+
     def get_char(self, obj):
+        spell_dc, spell_attack = self.get_spellcasting(obj)
         return {
+            "spellAbility": obj.spellcasting_ability,
+            "spellSaveDc": spell_dc,
+            "spellAttack": spell_attack,
             "ac": obj.ac, 
             "speed": obj.speed, 
             "prof": obj.prof, 

@@ -5,6 +5,39 @@ import math
 def default_wallet():
     return {"pp": 0, "gp": 0, "sp": 0, "cp": 0}
 
+
+def default_attack_sections():
+    """Text sections under the attack table; the player can rename, delete or add more."""
+    return [
+        {"id": "attack-notes", "title": "Атаки та закляття", "content": ""},
+        {"id": "features", "title": "Риси та особливості", "content": ""},
+    ]
+
+
+def default_inventory_sections():
+    """Text sections on the Inventory tab; the player can rename, delete or add more."""
+    return [
+        {"id": "equipment", "title": "Спорядження", "content": ""},
+        {"id": "treasure", "title": "Скарби", "content": ""},
+    ]
+
+
+MAX_SLOTS_PER_LEVEL = 9
+
+
+def default_spell_slots():
+    """Spell slots per level 1-9: {"1": {"max": 0, "used": 0}, ...}. Players set max themselves."""
+    return {str(lvl): {"max": 0, "used": 0} for lvl in range(1, 10)}
+
+
+def default_custom_tabs():
+    """Tabs every new character starts with; the player can rename or delete them."""
+    return [
+        {"id": "default-appearance", "title": "Вигляд", "sections": []},
+        {"id": "default-goals", "title": "Цілі", "sections": []},
+        {"id": "default-notes", "title": "Нотатки", "sections": []},
+    ]
+
 # Create your models here.
 class Character(models.Model):
     # Base Info
@@ -38,6 +71,13 @@ class Character(models.Model):
     wis_save = models.IntegerField(default=0)
     chr_save = models.IntegerField(default=0)
 
+    # Spellcasting ability ("str".."chr", "" = not chosen); DC and attack bonus are computed
+    spellcasting_ability = models.CharField(
+        max_length=3, blank=True, default="",
+        choices=[("", "—"), ("str", "STR"), ("dex", "DEX"), ("con", "CON"),
+                 ("int", "INT"), ("wis", "WIS"), ("chr", "CHA")],
+    )
+
     # Battle Stats
     ac = models.IntegerField(default=10)
     speed = models.IntegerField(default=30)
@@ -60,15 +100,24 @@ class Character(models.Model):
     # Coins
     wallet = models.JSONField(default=default_wallet)
 
+    # Player-defined tabs: [{"id", "title", "sections": [{"id", "title", "content"}, ...]}, ...]
+    custom_tabs = models.JSONField(default=default_custom_tabs, blank=True)
+
     # Personal Notes
     # Attacks Tab 
     attacks = models.JSONField(default=list, blank=True, null=True)
+    # Titled text sections under the attack table: [{"id", "title", "content"}, ...]
+    attack_sections = models.JSONField(default=default_attack_sections, blank=True)
+    # Legacy — moved into attack_sections, no longer shown.
     attack_notes = models.TextField(blank=True, null=True)
     features_notes = models.TextField(blank=True, null=True)
 
     # Inventory
     inventory_capacity = models.CharField(max_length=50, blank=True, default='')
     creature_size = models.CharField(max_length=20, blank=True, default='Medium')
+    # Titled text sections on the Inventory tab: [{"id", "title", "content"}, ...]
+    inventory_sections = models.JSONField(default=default_inventory_sections, blank=True)
+    # Legacy — moved into inventory_sections, no longer shown.
     inventory = models.JSONField(blank=True, null=True)
     treasure = models.JSONField(blank=True, null=True)
 
@@ -83,7 +132,7 @@ class Character(models.Model):
 
     # Spell
     my_spells = models.JSONField(default=list, blank=True)
-    spell_slots = models.JSONField(default=dict, blank=True)
+    spell_slots = models.JSONField(default=default_spell_slots, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     update_at = models.DateTimeField(auto_now=True)

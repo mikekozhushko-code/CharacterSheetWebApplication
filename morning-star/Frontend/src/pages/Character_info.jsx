@@ -64,11 +64,11 @@ const CREATURE_SIZES = [
 ];
 
 // Default spell slot layout — used until the server returns saved data
-const DEFAULT_SPELL_SLOTS = {
-    1: { max: 4, used: 0 }, 2: { max: 2, used: 0 }, 3: { max: 0, used: 0 },
-    4: { max: 0, used: 0 }, 5: { max: 0, used: 0 }, 6: { max: 0, used: 0 },
-    7: { max: 0, used: 0 }, 8: { max: 0, used: 0 }, 9: { max: 0, used: 0 },
-};
+const ABILITY_IDS = ['str', 'dex', 'con', 'int', 'wis', 'chr'];
+
+const SLOT_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const MAX_SLOTS_PER_LEVEL = 9;
+const DEFAULT_SPELL_SLOTS = Object.fromEntries(SLOT_LEVELS.map((l) => [l, { max: 0, used: 0 }]));
 
 const SPELL_CLASSES     = ['All', 'bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
 const SPELL_LEVELS      = ['All', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -133,6 +133,50 @@ const AttackRow = ({ attack, onUpdate, onCommit, onRemove }) => (
     </div>
 );
 
+/** Editable list of titled text sections with an "add section" button. */
+const SectionList = ({ sections, focusSectionId, onAdd, onChange, onDelete, onCommit, t }) => (
+    <>
+        {(sections ?? []).map((sec) => (
+            <div className="cs-section" key={sec.id}>
+                <div className="cs-section-head">
+                    <input type="text" className="cs-section-title" value={sec.title} maxLength={60}
+                        placeholder={t('sectionTitlePlaceholder')} autoFocus={sec.id === focusSectionId}
+                        onChange={(e) => onChange(sec.id, { title: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                        onBlur={onCommit}/>
+                    <button className="cs-btn cs-btn-sm" onClick={() => onDelete(sec)}
+                        title={t('deleteSection')} aria-label={t('deleteSection')}>×</button>
+                </div>
+                <textarea className="cs-textarea cs-mid" value={sec.content}
+                    onChange={(e) => onChange(sec.id, { content: e.target.value })}
+                    onBlur={onCommit}/>
+            </div>
+        ))}
+        <button className="cs-add-section" onClick={onAdd}>+ {t('addSection')}</button>
+    </>
+);
+
+/** Body of a player-made tab: editable title, delete button and its sections. */
+const CustomTabPanel = ({ tab, autoFocusTitle, focusSectionId, onChange, onCommit, onDelete,
+                          onAddSection, onChangeSection, onDeleteSection, t }) => (
+    <>
+        <div className="cs-tab-head">
+            <input type="text" className="cs-input cs-tab-title" value={tab.title} maxLength={60}
+                placeholder={t('tabTitlePlaceholder')} autoFocus={autoFocusTitle}
+                onFocus={(e) => autoFocusTitle && e.target.select()}
+                onChange={(e) => onChange(tab.id, { title: e.target.value })}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                onBlur={onCommit}/>
+            <button className="cs-btn" onClick={() => onDelete(tab)} title={t('deleteTab')} aria-label={t('deleteTab')}>×</button>
+        </div>
+        <SectionList sections={tab.sections} focusSectionId={focusSectionId} t={t}
+            onAdd={() => onAddSection(tab.id)}
+            onChange={(sectionId, changes) => onChangeSection(tab.id, sectionId, changes)}
+            onDelete={(sec) => onDeleteSection(tab.id, sec)}
+            onCommit={onCommit}/>
+    </>
+);
+
 // ─── Shared calculator primitives ─────────────────────────────────────────────
 
 /** Input display row with a backspace button — shared by all calculator modals. */
@@ -189,6 +233,36 @@ const StatModal = ({ isOpen, onClose, stat, onSave, t }) => {
                 </div>
                 <div className="modal-footer">
                     <button className="save-btn" onClick={handleSave}>{t('save')}</button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/** Yes/no confirmation in the same style as the other sheet modals (replaces window.confirm). */
+const ConfirmModal = ({ isOpen, title, message, confirmLabel, onConfirm, onClose, t }) => {
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [isOpen, onClose]);
+
+    if (!isOpen) return null;
+
+    return (
+        <div className="modal-overlay" onClick={onClose}>
+            <div className="modal-content" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+                <div className="modal-header">
+                    <h3>{title}</h3>
+                    <button className="close-btn" onClick={onClose} aria-label={t('cancel')}>×</button>
+                </div>
+                <div className="modal-body">
+                    <p className="confirm-message">{message}</p>
+                </div>
+                <div className="modal-footer confirm-footer">
+                    <button className="confirm-cancel-btn" onClick={onClose}>{t('cancel')}</button>
+                    <button className="confirm-danger-btn" autoFocus onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</button>
                 </div>
             </div>
         </div>
@@ -393,7 +467,8 @@ const GenericEditModal = ({ isOpen, onClose, title, value, onSave, t }) => {
  * Spell grimoire modal — browse the full spell list filtered by class and level,
  * toggle individual spells as prepared / unprepared.
  */
-const SpellSettingsModal = ({ isOpen, onClose, learnedSpells, onToggleSpell, initialLevelFilter, t, currentSpellsData, toEnglishName }) => {
+const SpellSettingsModal = ({ isOpen, onClose, learnedSpells, onToggleSpell, initialLevelFilter, t, currentSpellsData, toEnglishName,
+                              spellSlots, onChangeSlotMax }) => {
     const [filterClass, setFilterClass]     = useState('All');
     const [filterLevel, setFilterLevel]     = useState('0');
     const [expandedSpell, setExpandedSpell] = useState(null);
@@ -440,6 +515,21 @@ const SpellSettingsModal = ({ isOpen, onClose, learnedSpells, onToggleSpell, ini
                             ))}
                         </select>
                     </div>
+
+                    {/* Slot count for the chosen level (1-9) — circles on the sheet follow it */}
+                    {SLOT_LEVELS.includes(Number(filterLevel)) && (() => {
+                        const lvl = Number(filterLevel);
+                        const max = spellSlots?.[lvl]?.max || 0;
+                        return (
+                            <div className="slots-row">
+                                <span className="slots-label">{t('slotsForLevel').replace('{level}', lvl)}</span>
+                                <button className="cs-btn" onClick={() => onChangeSlotMax(lvl, -1)} disabled={max === 0} aria-label="−">−</button>
+                                <b className="slots-count">{max}</b>
+                                <button className="cs-btn" onClick={() => onChangeSlotMax(lvl, 1)} disabled={max === MAX_SLOTS_PER_LEVEL} aria-label="+">+</button>
+                            </div>
+                        );
+                    })()}
+
                     <div className="spell-picker-list">
                         {filteredSpells.map((spell) => {
                             const learned    = isLearned(spell.name);
@@ -503,15 +593,8 @@ const Character_info = () => {
     const [stats, setStats]                         = useState([]);
     const [skills, setSkills]                       = useState([]);
     const [attacks, setAttacks]                     = useState([]);
-    const [attackNotes, setAttackNotes]             = useState('');
-    const [featuresNotes, setFeaturesNotes]         = useState('');
     const [inventoryCapacity, setInventoryCapacity] = useState('');
     const [creatureSize, setCreatureSize]           = useState('Medium');
-    const [inventory, setInventory]                 = useState('');
-    const [treasure, setTreasure]                   = useState('');
-    const [notes, setNotes]                         = useState('');
-    const [appearance, setAppearance]               = useState('');
-    const [goals, setGoals]                         = useState('');
 
     // ── Spell state ───────────────────────────────────────────────────────────
     // mySpells stores full spell objects locally; only names are persisted to the DB
@@ -522,6 +605,12 @@ const Character_info = () => {
 
     // ── UI-only state (not persisted to server) ───────────────────────────────
     const [activeTab, setActiveTab]       = useState('attacks');
+    const [customTabs, setCustomTabs]     = useState([]);
+    const [attackSections, setAttackSections] = useState([]);
+    const [inventorySections, setInventorySections] = useState([]);
+    const [newTabId, setNewTabId]         = useState(null); // focus the title of a just-created tab
+    const [newSectionId, setNewSectionId] = useState(null); // focus the title of a just-added section
+    const [confirmState, setConfirmState] = useState(null); // { title, message, onConfirm } while the confirm modal is open
     const [modals, setModals]             = useState({ stat: false, hp: false, xp: false, money: false, generic: false, spells: false });
     const [selectedStat, setSelectedStat] = useState(null);
     const [genericData, setGenericData]   = useState({ title: '', key: '' });
@@ -560,17 +649,13 @@ const Character_info = () => {
         setChar(data.char     ?? null);
         setSkills(data.skills ?? []);
         setAttacks(data.attacks ?? []);
+        setCustomTabs(data.custom_tabs ?? []);
 
         // Text fields — only update if the server returned the key
-        if (data.attack_notes       !== undefined) setAttackNotes(data.attack_notes);
-        if (data.features_notes     !== undefined) setFeaturesNotes(data.features_notes);
+        setAttackSections(data.attack_sections ?? []);
+        setInventorySections(data.inventory_sections ?? []);
         if (data.inventory_capacity !== undefined) setInventoryCapacity(data.inventory_capacity);
         if (data.creature_size      !== undefined) setCreatureSize(data.creature_size);
-        if (data.inventory          !== undefined) setInventory(data.inventory);
-        if (data.treasure           !== undefined) setTreasure(data.treasure);
-        if (data.notes              !== undefined) setNotes(data.notes);
-        if (data.appearance         !== undefined) setAppearance(data.appearance);
-        if (data.goals              !== undefined) setGoals(data.goals);
 
         // Always resolve against English DB (canonical). Backward-compat: if name is
         // Ukrainian (legacy data), find English equivalent by index in spellsDataUk.
@@ -584,9 +669,8 @@ const Character_info = () => {
             setMySpells(resolved);
         }
 
-        // Only replace spell slots if the server returned a non-empty object
-        if (data.spell_slots !== undefined && Object.keys(data.spell_slots).length > 0) {
-            setSpellSlots(data.spell_slots);
+        if (data.spell_slots !== undefined) {
+            setSpellSlots({ ...DEFAULT_SPELL_SLOTS, ...data.spell_slots });
         }
     }, []);
 
@@ -617,6 +701,8 @@ const Character_info = () => {
     const toggleModal = (name, state) => setModals((prev) => ({ ...prev, [name]: state }));
     const openStat    = (stat)         => { setSelectedStat(stat); toggleModal('stat', true); };
     const openGeneric = (key, title)   => { setGenericData({ key, title }); toggleModal('generic', true); };
+    const askConfirm  = (opts)         => setConfirmState(opts);
+    const closeConfirm = useCallback(() => setConfirmState(null), []);
 
     // ── Character actions ─────────────────────────────────────────────────────
 
@@ -663,6 +749,94 @@ const Character_info = () => {
         }
     };
 
+    // ── Custom tab actions ────────────────────────────────────────────────────
+
+    const tabKey = (tabId) => `custom:${tabId}`;
+
+    const addCustomTab = () => {
+        const tab = { id: Date.now().toString(36), title: t('newTab'), sections: [] };
+        const updated = [...customTabs, tab];
+        setCustomTabs(updated);
+        setActiveTab(tabKey(tab.id));
+        setNewTabId(tab.id);
+        patch({ custom_tabs: updated });
+    };
+
+    /** Local edit only — persisted on blur by saveCustomTabs. */
+    const changeCustomTab = (tabId, changes) =>
+        setCustomTabs((prev) => prev.map((tab) => (tab.id === tabId ? { ...tab, ...changes } : tab)));
+
+    const saveCustomTabs = () => patch({ custom_tabs: customTabs });
+
+    const mapSections = (tabs, tabId, fn) =>
+        tabs.map((tab) => (tab.id === tabId ? { ...tab, sections: fn(tab.sections ?? []) } : tab));
+
+    const addSection = (tabId) => {
+        const sec = { id: Date.now().toString(36), title: '', content: '' };
+        const updated = mapSections(customTabs, tabId, (secs) => [...secs, sec]);
+        setCustomTabs(updated);
+        setNewSectionId(sec.id);
+        setNewTabId(null);
+        patch({ custom_tabs: updated });
+    };
+
+    /** Local edit only — persisted on blur by saveCustomTabs. */
+    const changeSection = (tabId, sectionId, changes) =>
+        setCustomTabs((prev) => mapSections(prev, tabId, (secs) =>
+            secs.map((sec) => (sec.id === sectionId ? { ...sec, ...changes } : sec))));
+
+    /** Runs `doDelete` right away for an empty section, otherwise after the confirm modal. */
+    const confirmDeleteSection = (sec, doDelete) => {
+        if ((sec.content ?? '').trim() === '') { doDelete(); return; }
+        askConfirm({
+            title: t('deleteSection'),
+            message: t('deleteSectionConfirm').replace('{name}', sec.title || t('sectionTitlePlaceholder')),
+            onConfirm: doDelete,
+        });
+    };
+
+    // The sheet can't change while the confirm modal covers it, so the captured lists are current.
+    const deleteSection = (tabId, sec) => confirmDeleteSection(sec, () => {
+        const updated = mapSections(customTabs, tabId, (secs) => secs.filter((x) => x.id !== sec.id));
+        setCustomTabs(updated);
+        patch({ custom_tabs: updated });
+    });
+
+    const deleteCustomTab = (tab) => askConfirm({
+        title: t('deleteTab'),
+        message: t('deleteTabConfirm').replace('{name}', tab.title || t('newTab')),
+        onConfirm: () => {
+            const updated = customTabs.filter((x) => x.id !== tab.id);
+            setCustomTabs(updated);
+            setActiveTab('attacks');
+            patch({ custom_tabs: updated });
+        },
+    });
+
+    // ── Sections on the built-in Attacks / Inventory tabs ─────────────────────
+
+    /** add / change / save / remove for a list of sections stored in `field`. */
+    const sectionActions = (field, sections, setSections) => ({
+        add: () => {
+            const sec = { id: Date.now().toString(36), title: '', content: '' };
+            const updated = [...sections, sec];
+            setSections(updated);
+            setNewSectionId(sec.id);
+            patch({ [field]: updated });
+        },
+        change: (sectionId, changes) =>
+            setSections((prev) => prev.map((sec) => (sec.id === sectionId ? { ...sec, ...changes } : sec))),
+        save: () => patch({ [field]: sections }),
+        remove: (sec) => confirmDeleteSection(sec, () => {
+            const updated = sections.filter((x) => x.id !== sec.id);
+            setSections(updated);
+            patch({ [field]: updated });
+        }),
+    });
+
+    const attackSectionActions    = sectionActions('attack_sections', attackSections, setAttackSections);
+    const inventorySectionActions = sectionActions('inventory_sections', inventorySections, setInventorySections);
+
     // ── Attack actions ────────────────────────────────────────────────────────
 
     const addAttack = () => {
@@ -707,11 +881,21 @@ const Character_info = () => {
     const toggleSlotUsage = (lvl, index) => {
         setSpellSlots((prev) => {
             const slot    = prev[lvl] ?? { max: 0, used: 0 };
-            const newUsed = (index + 1) === slot.used ? index : index + 1;
+            // Click a circle to spend slots up to it; click the last spent one again to give it back.
+            const newUsed = Math.min(slot.max || 0, (index + 1) === slot.used ? index : index + 1);
             const updated = { ...prev, [lvl]: { ...slot, used: newUsed } };
             updateField('spell_slots', updated);
             return updated;
         });
+    };
+
+    /** +1 / −1 slot on a level; used slots never exceed the new max. Saved right away. */
+    const changeSlotMax = (lvl, delta) => {
+        const slot    = spellSlots[lvl] ?? { max: 0, used: 0 };
+        const max     = Math.min(MAX_SLOTS_PER_LEVEL, Math.max(0, (slot.max || 0) + delta));
+        const updated = { ...spellSlots, [lvl]: { max, used: Math.min(slot.used || 0, max) } };
+        setSpellSlots(updated);
+        updateField('spell_slots', updated);
     };
 
     const toggleSpellExpand      = (name) => setExpandedSpells((prev) => ({ ...prev, [name]: !prev[name] }));
@@ -741,14 +925,14 @@ const Character_info = () => {
                 <div className="cs-tier-head">
                     <span className="cs-badge">{isCantrip ? 'C' : level}</span>
                     <span className="cs-tier-title">{isCantrip ? t('cantrips') : `${t('level')} ${level}`}</span>
-                    {!isCantrip && (
-                        <div className="cs-slots">
-                            {Array.from({ length: 4 }).map((_, i) => (
+                    {!isCantrip && (slots?.max || 0) > 0 && (
+                        <div className="cs-slots" title={t('slotsHint')}>
+                            {Array.from({ length: slots.max }).map((_, i) => (
                                 <button
                                     key={i}
-                                    className={`cs-slot ${i < (slots?.used || 0) ? 'used' : ''}`}
+                                    className={`cs-slot ${i < (slots.used || 0) ? 'used' : ''}`}
                                     onClick={() => toggleSlotUsage(level, i)}
-                                    aria-label="spell slot"
+                                    aria-label={t('spellSlot')}
                                 />
                             ))}
                         </div>
@@ -821,9 +1005,6 @@ const Character_info = () => {
     const TABS = [
         { id: 'attacks',    label: t('tabAttacks') },
         { id: 'inventory',  label: t('tabItems')   },
-        { id: 'appearance', label: t('tabLook')    },
-        { id: 'goals',      label: t('tabGoals')   },
-        { id: 'notes',      label: t('tabNotes')   },
         { id: 'spells',     label: t('tabSpells')  },
     ];
 
@@ -955,6 +1136,13 @@ const Character_info = () => {
                                     {label}
                                 </button>
                             ))}
+                            {customTabs.map((tab) => (
+                                <button key={tab.id} role="tab" aria-selected={activeTab === tabKey(tab.id)}
+                                    onClick={() => { setActiveTab(tabKey(tab.id)); setNewTabId(null); setNewSectionId(null); }}>
+                                    {tab.title || t('newTab')}
+                                </button>
+                            ))}
+                            <button className="tab-add" onClick={addCustomTab} title={t('addTab')} aria-label={t('addTab')}>+</button>
                         </nav>
 
                         <div className="panel">
@@ -973,15 +1161,9 @@ const Character_info = () => {
                                     ))}
 
                                     {/* Saved on blur — avoids a PATCH request on every keystroke */}
-                                    <h4>{t('atkAndSpellcasting')}</h4>
-                                    <textarea className="cs-textarea" value={attackNotes}
-                                        onChange={(e) => setAttackNotes(e.target.value)}
-                                        onBlur={() => updateField('attack_notes', attackNotes)}/>
-
-                                    <h5>{t('featuresAndTraits')}</h5>
-                                    <textarea className="cs-textarea" value={featuresNotes}
-                                        onChange={(e) => setFeaturesNotes(e.target.value)}
-                                        onBlur={() => updateField('features_notes', featuresNotes)}/>
+                                    <SectionList sections={attackSections} focusSectionId={newSectionId} t={t}
+                                        onAdd={attackSectionActions.add} onChange={attackSectionActions.change}
+                                        onDelete={attackSectionActions.remove} onCommit={attackSectionActions.save}/>
                                 </>
                             )}
 
@@ -1008,44 +1190,43 @@ const Character_info = () => {
                                         </div>
                                     </div>
 
-                                    <h4>{t('equipment')}</h4>
-                                    <textarea className="cs-textarea cs-mid" value={inventory}
-                                        placeholder={t('phEquipment')}
-                                        onChange={(e) => setInventory(e.target.value)}
-                                        onBlur={() => updateField('inventory', inventory)}/>
-
-                                    <h4>{t('treasures')}</h4>
-                                    <textarea className="cs-textarea cs-mid" value={treasure}
-                                        placeholder={t('phTreasures')}
-                                        onChange={(e) => setTreasure(e.target.value)}
-                                        onBlur={() => updateField('treasure', treasure)}/>
+                                    <SectionList sections={inventorySections} focusSectionId={newSectionId} t={t}
+                                        onAdd={inventorySectionActions.add} onChange={inventorySectionActions.change}
+                                        onDelete={inventorySectionActions.remove} onCommit={inventorySectionActions.save}/>
                                 </>
                             )}
 
-                            {/* Appearance */}
-                            {activeTab === 'appearance' && (
-                                <textarea className="cs-textarea cs-tall" value={appearance} placeholder={t('phLook')}
-                                    onChange={(e) => setAppearance(e.target.value)}
-                                    onBlur={() => updateField('appearance', appearance)}/>
-                            )}
-
-                            {/* Goals */}
-                            {activeTab === 'goals' && (
-                                <textarea className="cs-textarea cs-tall" value={goals} placeholder={t('phGoals')}
-                                    onChange={(e) => setGoals(e.target.value)}
-                                    onBlur={() => updateField('goals', goals)}/>
-                            )}
-
-                            {/* Notes */}
-                            {activeTab === 'notes' && (
-                                <textarea className="cs-textarea cs-tall" value={notes} placeholder={t('phNotes')}
-                                    onChange={(e) => setNotes(e.target.value)}
-                                    onBlur={() => updateField('notes', notes)}/>
-                            )}
+                            {/* Player-made tabs */}
+                            {customTabs.filter((tab) => activeTab === tabKey(tab.id)).map((tab) => (
+                                <CustomTabPanel key={tab.id} tab={tab} autoFocusTitle={tab.id === newTabId}
+                                    focusSectionId={newSectionId}
+                                    onChange={changeCustomTab} onCommit={saveCustomTabs} onDelete={deleteCustomTab}
+                                    onAddSection={addSection} onChangeSection={changeSection} onDeleteSection={deleteSection} t={t}/>
+                            ))}
 
                             {/* Spells */}
                             {activeTab === 'spells' && (
                                 <>
+                                    {/* Spellcasting ability → DC and attack bonus are computed by the server */}
+                                    <div className="cs-spellcasting">
+                                        <label className="cs-sc-cell">
+                                            <select className="cs-select cs-sc-value" value={char.spellAbility ?? ''}
+                                                onChange={(e) => updateField('spellcasting_ability', e.target.value)}>
+                                                <option value="">—</option>
+                                                {ABILITY_IDS.map((ab) => <option key={ab} value={ab}>{t(statKey(ab))}</option>)}
+                                            </select>
+                                            <span>{t('spellAbility')}</span>
+                                        </label>
+                                        <div className="cs-sc-cell">
+                                            <b className="cs-sc-value">{char.spellSaveDc ?? '—'}</b>
+                                            <span>{t('spellSaveDc')}</span>
+                                        </div>
+                                        <div className="cs-sc-cell">
+                                            <b className="cs-sc-value">{char.spellAttack == null ? '—' : fmt(char.spellAttack)}</b>
+                                            <span>{t('spellAttack')}</span>
+                                        </div>
+                                    </div>
+
                                     {SPELL_TIER_LEVELS.map((lvl) => renderSpellTier(lvl))}
                                     <button className="cs-btn cs-wide" onClick={() => openSpellModalForLevel('All')}>
                                         {t('openGrimoire')}
@@ -1076,6 +1257,10 @@ const Character_info = () => {
             {toast && <div className="cs-toast" role="status">{toast}</div>}
 
             {/* ── Modals ── */}
+            <ConfirmModal
+                isOpen={!!confirmState} title={confirmState?.title} message={confirmState?.message}
+                confirmLabel={t('delete')} onConfirm={() => confirmState?.onConfirm()} onClose={closeConfirm} t={t}
+            />
             <StatModal
                 isOpen={modals.stat} onClose={() => toggleModal('stat', false)}
                 stat={selectedStat}  onSave={updateStat} t={t}
@@ -1105,6 +1290,8 @@ const Character_info = () => {
                 learnedSpells={mySpells}
                 onToggleSpell={toggleSpell}
                 initialLevelFilter={modalLevelFilter}
+                spellSlots={spellSlots}
+                onChangeSlotMax={changeSlotMax}
                 t={t}
                 currentSpellsData={activeSpellsDatabase}
                 toEnglishName={(name) => {
