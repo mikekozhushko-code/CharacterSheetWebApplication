@@ -23,7 +23,7 @@ const VerifyEmailPage = () => {
             <main>
                 <div className="login">
                     <div className="login-form">
-                        <div style={{ textAlign: 'center', color: 'white' }}>
+                        <div style={{ textAlign: 'center', color: 'var(--text-soft)' }}>
                             {status === "loading" && <p>Verifying your email...</p>}
                             {status === "success" && (
                                 <>
@@ -35,7 +35,7 @@ const VerifyEmailPage = () => {
                             )}
                             {status === "error" && (
                                 <>
-                                    <p className="error" style={{ color: '#e57373' }}>
+                                    <p className="error">
                                         This verification link is invalid or has expired.
                                     </p>
                                     <Link to="/" className="register-link">Back to Sign In</Link>

@@ -1,9 +1,39 @@
-@import url('https://fonts.googleapis.com/css2?family=Jaini&family=Jaini+Purva&family=Momo+Trust+Display&display=swap');
+@import url('./theme.css');
 
 body{
     background-image: url('/assets/images/bg_auth.png');
     background-size:cover;
     background-repeat: no-repeat;
+    background-color: var(--bg-deep);
     margin: 0;
+    color: var(--text-soft);
+    font-family: var(--font-body);
 }
 
+/* Базові стилі елементів: щоб ніде не проглядали стандартні браузерні
+   (сині посилання, білі поля, системний фокус). Класові стилі сторінок
+   мають вищу специфічність і перекривають це. */
+a {
+    color: var(--gold);
+    text-decoration: none;
+    transition: color 0.15s;
+}
+a:hover { color: #ffd060; }
+
+button, input, select, textarea {
+    font-family: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+::selection {
+    background: rgba(255, 177, 0, 0.35);
+    color: var(--text);
+}
+
+html {
+    scrollbar-color: var(--line-soft) var(--bg-deep);
+}

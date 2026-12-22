@@ -49,7 +49,7 @@ const CharacterGuide = () => {
             <Header />
 
             <main className="guide-main">
-                <h1 className="guide-title">📖 {uk ? 'Гайд для новачків: Створення персонажа' : "Beginner's Guide: Character Creation"}</h1>
+                <h1 className="guide-title">{uk ? 'Гайд для новачків: Створення персонажа' : "Beginner's Guide: Character Creation"}</h1>
                 <p className="guide-subtitle">
                     {uk
                         ? 'Покроковий гайд плюс повний довідник по базових расах, класах і передісторіях D&D 5e.'
@@ -58,13 +58,13 @@ const CharacterGuide = () => {
 
                 <div className="guide-tabs">
                     <button className={`guide-tab ${tab === 'wizard' ? 'active' : ''}`} onClick={() => setTab('wizard')}>
-                        🧭 {uk ? 'Покроковий гайд' : 'Step-by-Step Guide'}
+                        {uk ? 'Покроковий гайд' : 'Step-by-Step Guide'}
                     </button>
                     <button className={`guide-tab ${tab === 'reference' ? 'active' : ''}`} onClick={() => setTab('reference')}>
-                        📚 {uk ? 'Довідник' : 'Reference'}
+                        {uk ? 'Довідник' : 'Reference'}
                     </button>
                     <button className={`guide-tab ${tab === 'leveling' ? 'active' : ''}`} onClick={() => setTab('leveling')}>
-                        📈 {uk ? 'Прокачка' : 'Leveling Up'}
+                        {uk ? 'Прокачка' : 'Leveling Up'}
                     </button>
                 </div>
 
@@ -103,7 +103,7 @@ const CharacterGuide = () => {
                                         <li>{uk ? 'Останні штрихи — характер, спорядження, ім’я та зовнішність' : 'Finishing touches — personality, equipment, name, and appearance'}</li>
                                     </ul>
                                     <p className="guide-tip">
-                                        💡 {uk
+                                        {uk
                                             ? 'Порада: не існує "неправильного" вибору. Обирайте те, що звучить цікаво для вас — механіка підлаштується.'
                                             : "Tip: there's no \"wrong\" choice. Pick whatever sounds fun to you — the mechanics will follow."}
                                     </p>
@@ -124,7 +124,6 @@ const CharacterGuide = () => {
                                                 onClick={() => setExpandedRace(expandedRace === r.id ? null : r.id)}
                                             >
                                                 <div className="guide-card-head">
-                                                    <span className="guide-card-emoji">{r.emoji}</span>
                                                     <span className="guide-card-name">{r.name}</span>
                                                 </div>
                                                 <div className="guide-card-sub">{r.abilityScoreIncrease}</div>
@@ -149,7 +148,6 @@ const CharacterGuide = () => {
                                                 onClick={() => setExpandedClass(expandedClass === c.id ? null : c.id)}
                                             >
                                                 <div className="guide-card-head">
-                                                    <span className="guide-card-emoji">{c.emoji}</span>
                                                     <span className="guide-card-name">{c.name}</span>
                                                 </div>
                                                 <div className="guide-card-sub">{c.hitDie} · {c.primaryAbility}</div>
@@ -174,7 +172,6 @@ const CharacterGuide = () => {
                                                 onClick={() => setExpandedBackground(expandedBackground === b.id ? null : b.id)}
                                             >
                                                 <div className="guide-card-head">
-                                                    <span className="guide-card-emoji">{b.emoji}</span>
                                                     <span className="guide-card-name">{b.name}</span>
                                                 </div>
                                                 <div className="guide-card-sub">{b.skillProficiencies.join(', ')}</div>
@@ -192,14 +189,14 @@ const CharacterGuide = () => {
 
                             {step === 8 && (
                                 <section className="guide-ready">
-                                    <h2>🎉 {uk ? 'Готово!' : 'Ready!'}</h2>
+                                    <h2>{uk ? 'Готово!' : 'Ready!'}</h2>
                                     <p>
                                         {uk
                                             ? 'Тепер у вас є все необхідне: раса, клас, передісторія, характеристики і трохи характеру. Час втілити персонажа в застосунку!'
                                             : "You now have everything you need: race, class, background, ability scores, and a bit of personality. Time to bring your character to life in the app!"}
                                     </p>
                                     <Link to="/character" className="guide-cta-btn">
-                                        {uk ? '➕ Перейти до створення персонажа' : '➕ Go create your character'}
+                                        {uk ? 'Перейти до створення персонажа' : 'Go create your character'}
                                     </Link>
                                 </section>
                             )}
@@ -221,13 +218,13 @@ const CharacterGuide = () => {
                     <div className="guide-reference">
                         <div className="guide-ref-tabs">
                             <button className={`guide-ref-tab ${refCategory === 'races' ? 'active' : ''}`} onClick={() => { setRefCategory('races'); setRefExpanded(null); }}>
-                                🧬 {uk ? 'Раси' : 'Races'} ({races.length})
+                                {uk ? 'Раси' : 'Races'} ({races.length})
                             </button>
                             <button className={`guide-ref-tab ${refCategory === 'classes' ? 'active' : ''}`} onClick={() => { setRefCategory('classes'); setRefExpanded(null); }}>
-                                ⚔️ {uk ? 'Класи' : 'Classes'} ({classes.length})
+                                {uk ? 'Класи' : 'Classes'} ({classes.length})
                             </button>
                             <button className={`guide-ref-tab ${refCategory === 'backgrounds' ? 'active' : ''}`} onClick={() => { setRefCategory('backgrounds'); setRefExpanded(null); }}>
-                                📜 {uk ? 'Передісторії' : 'Backgrounds'} ({backgrounds.length})
+                                {uk ? 'Передісторії' : 'Backgrounds'} ({backgrounds.length})
                             </button>
                         </div>
 
@@ -235,8 +232,8 @@ const CharacterGuide = () => {
                             {refCategory === 'races' && races.map(r => (
                                 <div key={r.id} className="guide-accordion-item">
                                     <button className="guide-accordion-head" onClick={() => setRefExpanded(refExpanded === r.id ? null : r.id)}>
-                                        <span>{r.emoji} {r.name}</span>
-                                        <span className="guide-accordion-arrow">{refExpanded === r.id ? '▲' : '▼'}</span>
+                                        <span>{r.name}</span>
+                                        <span className={`guide-accordion-arrow ${refExpanded === r.id ? "open" : ""}`} aria-hidden="true" />
                                     </button>
                                     {refExpanded === r.id && <div className="guide-accordion-body"><RaceDetail race={r} uk={uk} glossary={glossary} /></div>}
                                 </div>
@@ -244,8 +241,8 @@ const CharacterGuide = () => {
                             {refCategory === 'classes' && classes.map(c => (
                                 <div key={c.id} className="guide-accordion-item">
                                     <button className="guide-accordion-head" onClick={() => setRefExpanded(refExpanded === c.id ? null : c.id)}>
-                                        <span>{c.emoji} {c.name}</span>
-                                        <span className="guide-accordion-arrow">{refExpanded === c.id ? '▲' : '▼'}</span>
+                                        <span>{c.name}</span>
+                                        <span className={`guide-accordion-arrow ${refExpanded === c.id ? "open" : ""}`} aria-hidden="true" />
                                     </button>
                                     {refExpanded === c.id && <div className="guide-accordion-body"><ClassDetail cls={c} uk={uk} glossary={glossary} /></div>}
                                 </div>
@@ -253,8 +250,8 @@ const CharacterGuide = () => {
                             {refCategory === 'backgrounds' && backgrounds.map(b => (
                                 <div key={b.id} className="guide-accordion-item">
                                     <button className="guide-accordion-head" onClick={() => setRefExpanded(refExpanded === b.id ? null : b.id)}>
-                                        <span>{b.emoji} {b.name}</span>
-                                        <span className="guide-accordion-arrow">{refExpanded === b.id ? '▲' : '▼'}</span>
+                                        <span>{b.name}</span>
+                                        <span className={`guide-accordion-arrow ${refExpanded === b.id ? "open" : ""}`} aria-hidden="true" />
                                     </button>
                                     {refExpanded === b.id && <div className="guide-accordion-body"><BackgroundDetail bg={b} uk={uk} glossary={glossary} /></div>}
                                 </div>
@@ -347,7 +344,7 @@ const SubclassBlock = ({ sc, uk, glossary }) => {
         <div className="guide-subclass" onClick={e => e.stopPropagation()}>
             <button className="guide-subclass-head" onClick={() => setOpen(o => !o)}>
                 <span>{sc.name}</span>
-                <span className="guide-accordion-arrow">{open ? '▲' : '▼'}</span>
+                <span className={`guide-accordion-arrow ${open ? "open" : ""}`} aria-hidden="true" />
             </button>
             {open && (
                 <div className="guide-subclass-body">
@@ -636,7 +633,7 @@ const WorkedExampleStep = ({ uk }) => (
         </div>
 
         <p className="guide-tip">
-            💡 {uk
+            {uk
                 ? 'Помітьте: кожен вибір із попередніх кроків прямо перетворюється на конкретне число чи речення в аркуші персонажа. Саме так і працює вся система.'
                 : 'Notice how every choice from the earlier steps turns directly into a concrete number or sentence on the character sheet. That’s the whole system in action.'}
         </p>
@@ -653,7 +650,7 @@ const LevelingTab = ({ uk, classes, glossary }) => {
     return (
         <div className="guide-step-content guide-leveling">
             <section>
-                <h2>📈 {uk ? 'Прокачка: рівні 1–20' : 'Leveling Up: Levels 1–20'}</h2>
+                <h2>{uk ? 'Прокачка: рівні 1–20' : 'Leveling Up: Levels 1–20'}</h2>
                 <p>{uk
                     ? 'Персонаж отримує новий рівень, коли майстер вирішує, що ви заробили достатньо — за очками досвіду (XP) або через «віхи» (milestone leveling). На кожному новому рівні ви завжди отримуєте більше очок здоров’я (кидок кубика здоров’я вашого класу, або фіксоване середнє значення округлене вгору, + модифікатор Статури), а на певних рівнях — вищий бонус майстерності (+2 на 1 рівні, +3 з 5-го, +4 з 9-го, +5 з 13-го, +6 з 17-го).'
                     : "Your character levels up when the DM decides you've earned it — either through XP or milestone leveling. Every new level you always gain more hit points (roll your class's hit die, or take the fixed average rounded up, plus your Constitution modifier), and at certain levels a higher proficiency bonus (+2 at level 1, +3 from 5th, +4 from 9th, +5 from 13th, +6 from 17th)."}</p>
@@ -675,7 +672,7 @@ const LevelingTab = ({ uk, classes, glossary }) => {
                     <tbody>
                         {classes.map(c => (
                             <tr key={c.id}>
-                                <td>{c.emoji} {c.name}</td>
+                                <td>{c.name}</td>
                                 <td>{c.subclassLevel}{c.subclassLevel < 3 ? ` (${uk ? 'вже обрано на цей момент' : 'already chosen by now'})` : ''}</td>
                                 <td>{c.subclassName}</td>
                             </tr>
@@ -696,7 +693,7 @@ const LevelingTab = ({ uk, classes, glossary }) => {
                         : "If your table uses the optional Feats rule, you can take a feat instead: a special ability that's usually stronger than a flat number, though not every feat grants an ability score bonus."}</li>
                 </ul>
                 <p className="guide-tip">
-                    💡 {uk
+                    {uk
                         ? 'Черти — не базове правило, а офіційна варіація з Книги Гравця. Уточніть у майстра на самому початку, чи дозволені вони у вашій грі.'
                         : "Feats aren't a core rule — they're an official variant from the Player's Handbook. Check with your DM early on whether they're allowed in your game."}
                 </p>
@@ -713,7 +710,7 @@ const LevelingTab = ({ uk, classes, glossary }) => {
                             key={c.id}
                             className={`guide-leveling-class-btn ${selectedClassId === c.id ? 'active' : ''}`}
                             onClick={() => setSelectedClassId(c.id)}
-                        >{c.emoji} {c.name}</button>
+                        >{c.name}</button>
                     ))}
                 </div>
                 <div className="guide-leveling-timeline">

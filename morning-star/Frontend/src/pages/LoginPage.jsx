@@ -109,13 +109,13 @@ const LoginPage = () => {
                                 />
                             </div>
 
-                            <div style={{ textAlign: 'right', margin: '2px 0 4px' }}>
-                                <Link to="/forgot-password" className="register-link" style={{ fontSize: '13px' }}>
+                            <div className="forgot-row">
+                                <Link to="/forgot-password" className="register-link forgot-link">
                                     Forgot password?
                                 </Link>
                             </div>
 
-                            {error && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{error}</p>}
+                            {error && <p className="error">{error}</p>}
                             {notVerified && (
                                 <button
                                     type="button"
@@ -126,7 +126,7 @@ const LoginPage = () => {
                                     Resend verification email
                                 </button>
                             )}
-                            {resendStatus && <p style={{ color: '#ffc400', fontSize: '13px', margin: '4px 0' }}>{resendStatus}</p>}
+                            {resendStatus && <p className="form-status">{resendStatus}</p>}
 
                             <button className="button-login" type="submit" disabled={isLoading}>
                                 {isLoading ? "Signing in..." : "Sign in"}
@@ -147,13 +147,12 @@ const LoginPage = () => {
                                     title="Coming soon"
                                 >
                                     Sign in by Google (soon)
-                                    <img className="google-icon" src="/assets/icons/google.svg" style={{ transform: 'translateY(4px)', width: "30px", height: "30px", opacity: 0.5 }} alt="Google" />
                                 </button>
                             )}
                         </div>
 
                         <div className="register-redirect">
-                            <span style={{ color: 'white', marginRight: '5px' }}>Don't have an account?</span>
+                            <span style={{ marginRight: '6px' }}>Don't have an account?</span>
                             <Link to="/registration" className="register-link">
                                 Sign Up
                             </Link>

@@ -32,7 +32,7 @@ const ForgotPasswordPage = () => {
                 <div className="login">
                     <div className="login-form">
                         {sent ? (
-                            <div style={{ textAlign: 'center', color: 'white' }}>
+                            <div style={{ textAlign: 'center', color: 'var(--text-soft)' }}>
                                 <p>If an account with that email exists, we've sent a password reset link to it.</p>
                                 <Link to="/" className="register-link">Back to Sign In</Link>
                             </div>
@@ -50,7 +50,7 @@ const ForgotPasswordPage = () => {
                                     />
                                 </div>
 
-                                {error && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{error}</p>}
+                                {error && <p className="error">{error}</p>}
 
                                 <button className="button-login" type="submit" disabled={isLoading}>
                                     {isLoading ? "Sending..." : "Send reset link"}

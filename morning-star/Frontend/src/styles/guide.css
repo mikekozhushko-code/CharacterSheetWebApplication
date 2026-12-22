@@ -1,52 +1,86 @@
+@import url('./theme.css');
+
+/* Гайд: той самий тон, що й головна / гардероб — темне дерево, золото,
+   декоративний Jaini для заголовків і читабельна Alegreya для тексту.
+   Жодних іконок: ієрархію тримає типографіка, рамки і колір. */
+
 .guide-wrapper {
     min-height: 100vh;
-    background-color: #0d0d0d;
-    color: #e0d6c8;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 177, 0, 0.08), transparent 55%),
+        linear-gradient(180deg, var(--bg-deep) 0%, #140a02 100%);
+    color: var(--text-soft);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.6;
 }
 
 .guide-main {
     max-width: 980px;
     margin: 0 auto;
-    padding: 48px 20px 80px;
+    padding: 56px 20px 96px;
 }
 
 .guide-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 52px;
+    line-height: 1.05;
     text-align: center;
-    color: #ffc400;
-    letter-spacing: 1px;
-    margin-bottom: 8px;
+    color: var(--text);
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7);
+    margin: 0 0 12px;
 }
 
 .guide-subtitle {
     text-align: center;
-    color: #888;
-    font-size: 14px;
-    margin-bottom: 32px;
+    color: var(--muted);
+    font-size: 17px;
+    font-style: italic;
+    max-width: 620px;
+    margin: 0 auto 36px;
+}
+
+/* ── Загальні кнопки гайда: декоративний шрифт, золота рамка ─────────── */
+.guide-tab,
+.guide-nav-btn,
+.guide-ref-tab,
+.guide-cta-btn {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 /* Tabs */
 .guide-tabs {
     display: flex;
     justify-content: center;
+    flex-wrap: wrap;
     gap: 12px;
-    margin-bottom: 32px;
+    margin-bottom: 36px;
 }
 
 .guide-tab {
     background: transparent;
-    color: #ffc400;
-    border: 1px solid #5e3a03;
-    border-radius: 8px;
-    padding: 10px 22px;
-    font-size: 14px;
-    cursor: pointer;
-    transition: background 0.15s;
+    color: var(--text-soft);
+    border: 2px solid var(--line-soft);
+    border-radius: 0;
+    padding: 10px 26px;
+    font-size: 22px;
+}
+
+.guide-tab:hover {
+    border-color: var(--gold);
+    color: var(--text);
 }
 
 .guide-tab.active {
-    background: #835F0A;
-    color: #fff;
-    border-color: #835F0A;
+    border-color: var(--gold);
+    color: var(--text);
+    background: rgba(255, 177, 0, 0.1);
+    box-shadow: 0 0 18px rgba(255, 177, 0, 0.18);
 }
 
 /* Stepper nav */
@@ -54,85 +88,114 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
     margin-bottom: 28px;
 }
 
 .guide-step-dot {
     display: flex;
     align-items: center;
-    gap: 6px;
-    background: #1a1510;
-    border: 1px solid #3a2e1e;
-    border-radius: 20px;
-    padding: 6px 14px 6px 6px;
-    color: #888;
-    font-size: 12px;
+    gap: 8px;
+    background: var(--card-inner);
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    padding: 5px 14px 5px 5px;
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-size: 17px;
     cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.guide-step-dot:hover {
+    border-color: var(--line-soft);
+    color: var(--text-soft);
 }
 
 .guide-step-dot .dot-num {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: #2a1f00;
-    color: #888;
+    background: var(--panel-dark);
+    color: var(--muted);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
-    font-weight: bold;
+    font-size: 15px;
 }
 
 .guide-step-dot.active {
-    border-color: #ffc400;
-    color: #ffc400;
+    border-color: var(--gold);
+    color: var(--gold);
 }
 
 .guide-step-dot.active .dot-num {
-    background: #ffc400;
-    color: #0d0d0d;
+    background: var(--gold);
+    color: var(--bg-deep);
 }
 
 .guide-step-dot.done .dot-num {
-    background: #4caf50;
-    color: #0d0d0d;
+    background: var(--gold-dark);
+    color: var(--text);
 }
 
+/* Основна картка кроку */
 .guide-step-content {
-    background: #1a1510;
-    border: 1px solid #3a2e1e;
-    border-radius: 12px;
-    padding: 28px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-top: 2px solid var(--gold);
+    border-radius: var(--radius);
+    padding: 32px 36px;
     min-height: 260px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
 }
 
 .guide-step-content h2 {
-    color: #ffc400;
-    margin-top: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 36px;
+    line-height: 1.1;
+    color: var(--gold);
+    margin: 0 0 16px;
 }
 
 .guide-step-content h3 {
-    color: #e0d6c8;
-    margin-bottom: 6px;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 26px;
+    color: var(--text);
+    margin: 22px 0 6px;
 }
 
 .guide-step-content p {
-    color: #ccc;
-    line-height: 1.6;
+    color: var(--text-soft);
+    margin: 0 0 14px;
+}
+
+.guide-step-content ul,
+.guide-step-content ol {
+    padding-left: 22px;
+    margin: 0 0 14px;
 }
 
 .guide-checklist {
-    color: #ccc;
-    line-height: 1.9;
+    color: var(--text-soft);
+    line-height: 1.8;
 }
 
+.guide-checklist li::marker {
+    color: var(--gold);
+}
+
+/* Порада: виноска з золотою смугою зліва замість лампочки */
 .guide-tip {
-    background: rgba(255, 196, 0, 0.08);
-    border: 1px solid rgba(255, 196, 0, 0.3);
-    border-radius: 8px;
-    padding: 12px 16px;
-    color: #ffc400 !important;
+    background: rgba(255, 177, 0, 0.07);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 14px 18px;
+    margin-top: 18px !important;
+    color: var(--text-soft) !important;
+    font-style: italic;
 }
 
 /* Nav buttons */
@@ -140,27 +203,32 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-top: 20px;
+    margin-top: 22px;
 }
 
 .guide-nav-btn {
     background: transparent;
-    color: #ffc400;
-    border: 1px solid #5e3a03;
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-size: 14px;
-    cursor: pointer;
+    color: var(--text-soft);
+    border: 2px solid var(--line-soft);
+    border-radius: 0;
+    padding: 8px 26px;
+    font-size: 20px;
+}
+
+.guide-nav-btn:hover:not(:disabled) {
+    border-color: var(--gold);
+    color: var(--text);
 }
 
 .guide-nav-btn:disabled {
-    opacity: 0.35;
+    opacity: 0.3;
     cursor: not-allowed;
 }
 
 .guide-step-indicator {
-    color: #666;
-    font-size: 13px;
+    font-family: var(--font-display);
+    color: var(--muted);
+    font-size: 18px;
 }
 
 .guide-ready {
@@ -170,13 +238,18 @@
 .guide-cta-btn {
     display: inline-block;
     margin-top: 16px;
-    background: #ffc400;
-    color: #0d0d0d;
-    font-weight: bold;
+    background: transparent;
+    color: var(--text);
+    border: 2px solid var(--gold);
+    padding: 14px 40px;
+    font-size: 24px;
     text-decoration: none;
-    padding: 12px 28px;
-    border-radius: 8px;
-    font-size: 15px;
+    box-shadow: 0 0 22px rgba(255, 177, 0, 0.2);
+}
+
+.guide-cta-btn:hover {
+    color: var(--text);
+    background: rgba(255, 177, 0, 0.12);
 }
 
 /* Card grid (race/class/background picker) */
@@ -184,44 +257,43 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 12px;
-    margin-top: 16px;
+    margin-top: 18px;
 }
 
 .guide-card {
-    background: #120c08;
-    border: 1px solid #3a2e1e;
-    border-radius: 10px;
-    padding: 14px;
+    background: var(--card-inner);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
     cursor: pointer;
     grid-column: span 1;
-    transition: border-color 0.15s;
+    transition: border-color 0.15s, background 0.15s;
 }
 
 .guide-card:hover {
-    border-color: #835F0A;
+    border-color: var(--gold-dark);
+    background: rgba(81, 43, 13, 0.45);
 }
 
 .guide-card.expanded {
     grid-column: 1 / -1;
-    border-color: #ffc400;
+    border-color: var(--gold);
+    cursor: default;
 }
 
 .guide-card-head {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-weight: bold;
-    color: #ffc400;
-    font-size: 15px;
-}
-
-.guide-card-emoji {
-    font-size: 20px;
+    font-family: var(--font-display);
+    color: var(--gold);
+    font-size: 24px;
+    line-height: 1.1;
 }
 
 .guide-card-sub {
-    color: #888;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 14px;
     margin-top: 4px;
 }
 
@@ -229,77 +301,92 @@
 .guide-detail {
     margin-top: 14px;
     padding-top: 14px;
-    border-top: 1px solid #3a2e1e;
+    border-top: 1px solid var(--card-border);
     cursor: default;
 }
 
 .guide-detail-row {
-    color: #ccc;
-    font-size: 13px;
+    color: var(--text-soft);
+    font-size: 15px;
     margin-bottom: 6px;
 }
 
-.guide-detail-row b {
-    color: #e0d6c8;
+.guide-detail-row b,
+.guide-trait b {
+    color: var(--text);
+    font-weight: 700;
 }
 
 .guide-flavor {
-    color: #aaa;
+    color: var(--muted);
     font-style: italic;
-    font-size: 13px;
-    margin-bottom: 10px;
+    font-size: 16px;
+    margin-bottom: 12px;
 }
 
 .guide-traits, .guide-features, .guide-equipment, .guide-subraces {
-    margin-top: 10px;
+    margin-top: 14px;
 }
 
-.guide-traits h4, .guide-features h4, .guide-equipment h4, .guide-subraces h4 {
-    color: #ffc400;
-    font-size: 12px;
-    text-transform: uppercase;
+/* Підзаголовки секцій — малі капітелі з золотою лінією */
+.guide-traits h4, .guide-features h4, .guide-equipment h4, .guide-subraces h4,
+.guide-persona-col h4 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-weight: 400;
+    color: var(--gold);
+    font-size: 19px;
     letter-spacing: 1px;
-    margin-bottom: 6px;
+    margin: 0 0 8px;
+}
+
+.guide-traits h4::after, .guide-features h4::after, .guide-equipment h4::after, .guide-subraces h4::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--line-soft), transparent);
 }
 
 .guide-trait {
-    color: #ccc;
-    font-size: 13px;
-    margin-bottom: 6px;
-    line-height: 1.5;
-}
-
-.guide-trait b {
-    color: #e0d6c8;
+    color: var(--text-soft);
+    font-size: 15px;
+    margin-bottom: 8px;
+    line-height: 1.55;
 }
 
 .guide-equipment ul {
     margin: 0;
-    padding-left: 18px;
-    color: #ccc;
-    font-size: 13px;
+    padding-left: 20px;
+    color: var(--text-soft);
+    font-size: 15px;
 }
 
-.guide-subrace {
-    background: rgba(255, 196, 0, 0.05);
-    border: 1px solid #3a2e1e;
+.guide-equipment li::marker {
+    color: var(--gold);
+}
+
+.guide-subrace,
+.guide-subclass {
+    background: rgba(255, 177, 0, 0.04);
+    border: 1px solid var(--card-border);
     border-radius: 8px;
-    padding: 10px 12px;
     margin-bottom: 8px;
 }
 
+.guide-subrace {
+    padding: 10px 14px;
+}
+
 .guide-subrace-name {
-    color: #ffc400;
-    font-weight: bold;
-    font-size: 13px;
+    font-family: var(--font-display);
+    color: var(--gold);
+    font-size: 19px;
     margin-bottom: 4px;
 }
 
 .guide-subclass {
-    background: rgba(255, 196, 0, 0.04);
-    border: 1px solid #3a2e1e;
-    border-radius: 8px;
-    margin-bottom: 8px;
     overflow: hidden;
 }
 
@@ -310,30 +397,30 @@
     align-items: center;
     background: transparent;
     border: none;
-    color: #ffc400;
-    font-weight: bold;
-    font-size: 13px;
-    padding: 10px 12px;
+    border-radius: 0;
+    color: var(--gold);
+    font-family: var(--font-display);
+    font-size: 19px;
+    padding: 10px 14px;
     cursor: pointer;
     text-align: left;
-    font-family: inherit;
 }
 
 .guide-subclass-body {
-    padding: 0 12px 12px;
+    padding: 0 14px 14px;
 }
 
 /* Glossary click-to-reveal terms */
 .glossary-term {
     display: inline;
-    color: #ffc400;
-    border-bottom: 1px dotted #ffc400;
+    color: var(--gold);
+    border-bottom: 1px dotted var(--gold);
     cursor: pointer;
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .glossary-term:hover {
-    color: #ffd94d;
+    color: #ffd060;
 }
 
 /* Rendered via a React portal into document.body, positioned with inline
@@ -350,27 +437,29 @@
     flex-direction: column;
     gap: 4px;
     width: max-content;
-    max-width: 280px;
-    background: #1a1510;
-    border: 1px solid #ffc400;
+    max-width: 300px;
+    background: #23140a;
+    border: 1px solid var(--gold);
     border-radius: 8px;
-    padding: 10px 12px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    padding: 10px 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
     white-space: normal;
     font-weight: normal;
     cursor: default;
 }
 
 .glossary-popover b {
-    color: #ffc400;
-    font-size: 12px;
-    text-transform: uppercase;
+    font-family: var(--font-display);
+    font-weight: 400;
+    color: var(--gold);
+    font-size: 17px;
     letter-spacing: 0.5px;
 }
 
 .glossary-popover span {
-    color: #ddd;
-    font-size: 12px;
+    font-family: var(--font-body);
+    color: var(--text-soft);
+    font-size: 14px;
     line-height: 1.5;
 }
 
@@ -386,37 +475,44 @@
 .guide-option-chip {
     display: inline-flex;
     align-items: center;
-    background: rgba(255, 196, 0, 0.05);
-    border: 1px solid #3a2e1e;
+    background: rgba(255, 177, 0, 0.05);
+    border: 1px solid var(--card-border);
     border-radius: 6px;
     padding: 4px 10px;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.3;
 }
 
 .guide-options-outro {
-    color: #ccc;
-    font-size: 13px;
+    color: var(--text-soft);
+    font-size: 15px;
     margin-top: 6px;
 }
 
 .guide-table {
     width: 100%;
     border-collapse: collapse;
-    margin: 10px 0;
-    font-size: 12px;
+    margin: 12px 0;
+    font-size: 15px;
 }
 
 .guide-table th, .guide-table td {
-    border: 1px solid #3a2e1e;
-    padding: 6px 8px;
+    border-bottom: 1px solid var(--card-border);
+    padding: 8px 10px;
     text-align: left;
-    color: #ccc;
+    color: var(--text-soft);
 }
 
 .guide-table th {
-    color: #ffc400;
-    background: rgba(255, 196, 0, 0.05);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 18px;
+    color: var(--gold);
+    border-bottom: 2px solid var(--line-soft);
+}
+
+.guide-table tbody tr:hover td {
+    background: rgba(255, 177, 0, 0.04);
 }
 
 .guide-table.small th, .guide-table.small td {
@@ -433,25 +529,17 @@
 }
 
 .guide-persona-col {
-    background: rgba(255, 196, 0, 0.04);
-    border: 1px solid #3a2e1e;
+    background: rgba(255, 177, 0, 0.04);
+    border: 1px solid var(--card-border);
     border-radius: 8px;
-    padding: 10px 12px;
-}
-
-.guide-persona-col h4 {
-    color: #ffc400;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin: 0 0 6px;
+    padding: 12px 14px;
 }
 
 .guide-persona-col ol {
     margin: 0;
-    padding-left: 18px;
-    color: #ccc;
-    font-size: 12px;
+    padding-left: 20px;
+    color: var(--text-soft);
+    font-size: 14px;
     line-height: 1.5;
 }
 
@@ -459,9 +547,13 @@
     margin-bottom: 6px;
 }
 
+.guide-persona-col li::marker {
+    color: var(--gold);
+}
+
 /* Leveling Up tab */
 .guide-leveling section {
-    margin-bottom: 28px;
+    margin-bottom: 30px;
 }
 
 .guide-leveling-class-picker {
@@ -472,65 +564,74 @@
 }
 
 .guide-leveling-class-btn {
-    background: #120c08;
-    border: 1px solid #3a2e1e;
+    background: var(--card-inner);
+    border: 1px solid var(--card-border);
     border-radius: 6px;
-    color: #ccc;
-    font-size: 12px;
-    padding: 6px 12px;
+    color: var(--text-soft);
+    font-family: var(--font-display);
+    font-size: 17px;
+    padding: 4px 14px;
     cursor: pointer;
     transition: border-color 0.15s, color 0.15s;
 }
 
 .guide-leveling-class-btn:hover {
-    border-color: #5e3a03;
+    border-color: var(--gold-dark);
 }
 
 .guide-leveling-class-btn.active {
-    border-color: #ffc400;
-    color: #ffc400;
-    background: rgba(255, 196, 0, 0.08);
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(255, 177, 0, 0.08);
 }
 
 .guide-leveling-timeline {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 4px;
 }
 
 .guide-leveling-row {
     display: grid;
-    grid-template-columns: 56px 1fr;
-    gap: 12px;
-    padding: 8px 0;
-    border-bottom: 1px solid #241c12;
+    grid-template-columns: 64px 1fr;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(74, 46, 12, 0.6);
 }
 
 .guide-leveling-lvl {
-    color: #ffc400;
-    font-weight: 700;
-    font-size: 12px;
-    padding-top: 2px;
+    font-family: var(--font-display);
+    color: var(--gold);
+    font-size: 20px;
+    line-height: 1.2;
 }
 
 /* Worked example step */
+.guide-example,
+.guide-method,
+.guide-formula {
+    background: var(--card-inner);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+}
+
 .guide-example {
-    background: #120c08;
-    border: 1px solid #3a2e1e;
-    border-radius: 10px;
-    padding: 16px 18px;
+    padding: 18px 20px;
     margin: 16px 0;
 }
 
 .guide-example-row {
-    color: #ccc;
-    font-size: 13px;
-    margin-bottom: 10px;
-    line-height: 1.5;
+    color: var(--text-soft);
+    font-size: 15px;
+    margin-bottom: 12px;
+    line-height: 1.55;
 }
 
 .guide-example-row b {
-    color: #ffc400;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 18px;
+    color: var(--gold);
     display: block;
     margin-bottom: 2px;
 }
@@ -543,12 +644,12 @@
 }
 
 .guide-example-scores span {
-    background: rgba(255, 196, 0, 0.08);
-    border: 1px solid #3a2e1e;
+    background: rgba(255, 177, 0, 0.08);
+    border: 1px solid var(--card-border);
     border-radius: 6px;
     padding: 4px 10px;
-    font-size: 12px;
-    color: #e0d6c8;
+    font-size: 14px;
+    color: var(--text);
 }
 
 /* Ability scores step */
@@ -560,27 +661,28 @@
 }
 
 .guide-method {
-    background: #120c08;
-    border: 1px solid #3a2e1e;
-    border-radius: 10px;
-    padding: 14px;
+    padding: 16px;
 }
 
-.guide-method h4 {
-    color: #ffc400;
+.guide-method h4,
+.guide-formula h4 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    color: var(--gold);
     margin: 0 0 8px;
-    font-size: 14px;
+    font-size: 21px;
 }
 
-.guide-method p {
-    font-size: 13px;
+.guide-method p,
+.guide-formula p {
+    font-size: 15px;
     margin: 6px 0;
 }
 
 .guide-method-values {
-    font-size: 16px !important;
-    color: #ffc400 !important;
-    font-weight: bold;
+    font-family: var(--font-display);
+    font-size: 22px !important;
+    color: var(--gold) !important;
 }
 
 .guide-ability-grid {
@@ -591,16 +693,19 @@
 }
 
 .guide-ability {
-    background: rgba(255, 196, 0, 0.05);
-    border: 1px solid #3a2e1e;
+    background: rgba(255, 177, 0, 0.05);
+    border: 1px solid var(--card-border);
     border-radius: 8px;
-    padding: 10px 12px;
-    font-size: 13px;
-    color: #ccc;
+    padding: 10px 14px;
+    font-size: 15px;
+    color: var(--text-soft);
 }
 
 .guide-ability b {
-    color: #ffc400;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 18px;
+    color: var(--gold);
     margin-right: 6px;
 }
 
@@ -613,20 +718,10 @@
 }
 
 .guide-formula {
-    background: #120c08;
-    border: 1px solid #3a2e1e;
-    border-radius: 10px;
-    padding: 12px 14px;
-}
-
-.guide-formula h4 {
-    color: #ffc400;
-    margin: 0 0 6px;
-    font-size: 13px;
+    padding: 14px 16px;
 }
 
 .guide-formula p {
-    font-size: 13px;
     margin: 0;
 }
 
@@ -635,31 +730,41 @@
     display: flex;
     justify-content: center;
     gap: 10px;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
     flex-wrap: wrap;
 }
 
 .guide-ref-tab {
     background: transparent;
-    color: #888;
-    border: 1px solid #3a2e1e;
-    border-radius: 8px;
-    padding: 8px 16px;
-    font-size: 13px;
-    cursor: pointer;
+    color: var(--muted);
+    border: 1px solid var(--card-border);
+    border-radius: 0;
+    padding: 6px 18px;
+    font-size: 19px;
+}
+
+.guide-ref-tab:hover {
+    color: var(--text-soft);
+    border-color: var(--line-soft);
 }
 
 .guide-ref-tab.active {
-    color: #ffc400;
-    border-color: #ffc400;
+    color: var(--gold);
+    border-color: var(--gold);
+    background: rgba(255, 177, 0, 0.08);
 }
 
 .guide-accordion-item {
-    background: #1a1510;
-    border: 1px solid #3a2e1e;
-    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
     margin-bottom: 8px;
     overflow: hidden;
+    transition: border-color 0.15s;
+}
+
+.guide-accordion-item:hover {
+    border-color: var(--line-soft);
 }
 
 .guide-accordion-head {
@@ -669,21 +774,37 @@
     align-items: center;
     background: transparent;
     border: none;
-    color: #e0d6c8;
-    font-size: 15px;
-    font-weight: bold;
-    padding: 14px 18px;
+    border-radius: 0;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 24px;
+    padding: 12px 20px;
     cursor: pointer;
     text-align: left;
 }
 
+.guide-accordion-head:hover {
+    color: var(--gold);
+}
+
+/* Стрілка-шеврон з рамки, без символів і картинок */
 .guide-accordion-arrow {
-    color: #ffc400;
-    font-size: 11px;
+    width: 9px;
+    height: 9px;
+    flex: none;
+    margin-left: 12px;
+    border-right: 2px solid var(--gold);
+    border-bottom: 2px solid var(--gold);
+    transform: translateY(-3px) rotate(45deg);
+    transition: transform 0.2s;
+}
+
+.guide-accordion-arrow.open {
+    transform: translateY(2px) rotate(-135deg);
 }
 
 .guide-accordion-body {
-    padding: 0 18px 18px;
+    padding: 0 20px 20px;
 }
 
 .guide-accordion-body .guide-detail {
@@ -693,7 +814,10 @@
 }
 
 @media (max-width: 640px) {
+    .guide-title { font-size: 38px; }
+    .guide-step-content { padding: 22px 18px; }
     .guide-steps-nav .dot-label {
         display: none;
     }
+    .guide-step-dot { padding: 5px; }
 }

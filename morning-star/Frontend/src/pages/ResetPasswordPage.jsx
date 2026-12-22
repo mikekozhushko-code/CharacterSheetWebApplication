@@ -44,7 +44,7 @@ const ResetPasswordPage = () => {
                 <div className="login">
                     <div className="login-form">
                         {done ? (
-                            <div style={{ textAlign: 'center', color: 'white' }}>
+                            <div style={{ textAlign: 'center', color: 'var(--text-soft)' }}>
                                 <p>Your password has been reset. Redirecting to sign in...</p>
                                 <Link to="/" className="register-link">Sign in now</Link>
                             </div>
@@ -71,7 +71,7 @@ const ResetPasswordPage = () => {
                                     />
                                 </div>
 
-                                {error && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{error}</p>}
+                                {error && <p className="error">{error}</p>}
 
                                 <button className="button-login" type="submit" disabled={isLoading}>
                                     {isLoading ? "Saving..." : "Set new password"}

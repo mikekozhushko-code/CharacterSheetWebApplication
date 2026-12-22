@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jaini&family=Jaini+Purva&family=Momo+Trust+Display&display=swap');
+@import url('./theme.css');
 
 main .login {
     margin-top: 15px; 
@@ -17,9 +17,11 @@ main .login {
     justify-content: center;
     align-items: center;
     flex-direction: column;
-    background-color: rgba(47, 45, 45, 0.8);
-    border: 1px solid #997708;
-    border-radius: 20px;
+    background-color: rgba(26, 13, 3, 0.82);
+    border: 1px solid var(--line-soft);
+    border-top: 2px solid var(--gold);
+    border-radius: var(--radius);
+    backdrop-filter: blur(3px);
     width: 380px;
     height: auto;
     padding: 40px 30px; 
@@ -28,6 +30,7 @@ main .login {
 }
 
 .enter {
+    margin-bottom: 10px;
     display: flex;
     justify-content: flex-start; 
     align-items: flex-start;
@@ -37,30 +40,32 @@ main .login {
 }
 
 .login-form-text {
-    font-family: "Jaini", system-ui;
-    font-weight: 200;
-    color: white;
-    font-size: 20px; 
-    margin-left: 5px; 
+    font-family: var(--font-display);
+    font-weight: 400;
+    color: var(--text-soft);
+    font-size: 20px;
+    margin: 0 0 4px 2px;
 }
 
 .input-login {
     width: 100%; 
     box-sizing: border-box; 
-    height: 25px; 
-    padding: 0 15px;
-    border-radius: 10px;
-    border: 2px solid transparent; 
-    outline: none; 
-    font-family: "Jaini", system-ui;
-    font-weight: 200;
-    font-size: 22px; 
-    transition: 0.3s;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1px solid var(--line-soft);
+    outline: none;
+    background: var(--panel-dark);
+    color: var(--text);
+    caret-color: var(--gold);
+    font-family: var(--font-body);
+    font-size: 17px;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .input-login:focus {
-    border-color: #FF9D00;
-    box-shadow: 0 0 10px rgba(153, 119, 8, 0.3);
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(255, 177, 0, 0.15);
 }
 
 .button-login {
@@ -69,22 +74,22 @@ main .login {
     align-items: center;
     gap: 10px;
     width: 100%; 
-    height: 35px;
-    padding: 12px 0; 
-    font-family: "Jaini", system-ui;
-    font-size: 20px; 
-    color: white;
-    background-color: #3F1109;
-    border-radius: 10px;
-    border: 1px solid #FF9D00;
+    height: 44px;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: 22px;
+    color: var(--text);
+    background-color: transparent;
+    border-radius: 0;
+    border: 2px solid var(--gold);
     cursor: pointer;
     transition: transform 0.2s, background-color 0.2s;
     margin-top: 10px; 
 }
 
 .button-login:hover {
-    background-color: #5a1a10; 
-    transform: scale(1.02); 
+    background-color: rgba(255, 177, 0, 0.12);
+    box-shadow: 0 0 18px rgba(255, 177, 0, 0.2);
 }
 
 .button-login img {
@@ -96,12 +101,59 @@ main .login {
 .register-redirect {
     margin-top: 5px;
     text-align: center;
-    font-family: "Jaini", system-ui;
-    font-size: 20px;
+    font-family: var(--font-display);
+    font-size: 19px;
+    color: var(--muted);
 }
 
 .emblem{
 
     width: 250px;
 
+}
+
+/* Вимкнені кнопки (напр. Google, поки немає домену) — приглушені, без hover */
+.button-login:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* Посилання у формах: золоті, без стандартного синього підкреслення */
+.register-link {
+    color: var(--gold);
+    font-family: var(--font-display);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.register-link:hover {
+    color: #ffd060;
+    border-bottom-color: currentColor;
+}
+
+.forgot-row {
+    width: 100%;
+    text-align: right;
+    margin: 6px 0 2px;
+}
+
+.forgot-link {
+    font-size: 17px;
+}
+
+.login-form .error {
+    color: var(--danger);
+    font-family: var(--font-body);
+    font-size: 15px;
+    margin: 4px 0;
+}
+
+.login-form .form-status {
+    color: var(--gold);
+    font-family: var(--font-body);
+    font-size: 15px;
+    margin: 4px 0;
 }

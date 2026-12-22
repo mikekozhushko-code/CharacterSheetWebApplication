@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Jaini&family=Kurale&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap');
+
 /* Єдина палітра сайту. Підключається у Home_style.css та Character_sheet.css
    (і в будь-якій новій сторінці: @import url('./theme.css');).
    Хочете змінити тон усього сайту — міняйте значення тут. */
@@ -21,4 +23,18 @@
   --text:#ffffff;
   --text-soft:#ecdcc4;
   --muted:#d9c3a5;
+  --danger:#e57373;
+
+  /* картки і панелі поверх темного фону */
+  --card:rgba(35, 20, 6, 0.85);       /* основна картка/панель */
+  --card-inner:rgba(26, 13, 3, 0.7);  /* вкладений блок у картці */
+  --card-border:#4a2e0c;              /* звичайна рамка картки */
+
+  /* шрифти: декоративний для заголовків, кнопок, меню;
+     читабельний для довгого тексту (гайд, описи, форми).
+     Kurale підхоплює кирилицю, якої немає в Jaini. */
+  --font-display:"Jaini", "Kurale", system-ui, sans-serif;
+  --font-body:"Alegreya", "Kurale", Georgia, serif;
+
+  --radius:10px;
 }

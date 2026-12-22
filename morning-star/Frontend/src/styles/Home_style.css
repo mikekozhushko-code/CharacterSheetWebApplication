@@ -101,7 +101,8 @@ html, body {
 
 .text-highlight {
     color: transparent;
-    background: linear-gradient(180deg, var(--gold) 20%, var(--gold-dark) 100%);
+    text-shadow: none;  /* інакше чорна тінь заголовка просвічує крізь прозорі літери */
+    background: linear-gradient(180deg, #ffd36b 0%, var(--gold) 55%, #d98a00 100%);
     -webkit-background-clip: text;
     background-clip: text;
     filter: drop-shadow(0 0 10px rgba(255, 177, 0, 0.4));
@@ -112,7 +113,7 @@ html, body {
     color: var(--text-soft);
     max-width: 600px;
     margin: 0 auto 40px auto;
-    font-family: sans-serif; 
+    font-family: var(--font-body); 
     line-height: 1.6;
     text-shadow: 0 2px 4px #000;
 }
@@ -257,7 +258,7 @@ html, body {
 .hero-note {
     margin-top: 22px;
     font-size: 15px;
-    font-family: sans-serif;
+    font-family: var(--font-body);
     color: var(--muted);
     text-shadow: 0 2px 4px #000;
 }

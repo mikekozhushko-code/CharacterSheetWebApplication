@@ -104,14 +104,14 @@ const RegistrationPage = () => {
                     <div className="login-form">
                         {registeredEmail ? (
                             <div style={{ textAlign: 'center' }}>
-                                <p style={{ color: 'white' }}>
+                                <p>
                                     We've sent a confirmation link to <b>{registeredEmail}</b>.
                                     Please check your inbox to activate your account.
                                 </p>
                                 <button className="button-login" type="button" onClick={handleResend}>
                                     Resend email
                                 </button>
-                                {resendStatus && <p style={{ color: '#ffc400', fontSize: '13px', margin: '4px 0' }}>{resendStatus}</p>}
+                                {resendStatus && <p className="form-status">{resendStatus}</p>}
                                 <div className="register-redirect">
                                     <Link to="/" className="register-link">Back to Sign In</Link>
                                 </div>
@@ -121,12 +121,12 @@ const RegistrationPage = () => {
                                 <div className="enter">
                                     <label className="login-form-text" htmlFor="email"><b>Email</b></label>
                                     <input className="input-login" type="email" name="email" onChange={handleChange} required />
-                                    {errors.email && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{errors.email}</p>}
+                                    {errors.email && <p className="error">{errors.email}</p>}
                                 </div>
                                 <div className="enter">
                                     <label className="login-form-text" htmlFor="username"><b>Login</b></label>
                                     <input className="input-login" type="text" name="username" onChange={handleChange} required />
-                                    {errors.username && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{errors.username}</p>}
+                                    {errors.username && <p className="error">{errors.username}</p>}
                                 </div>
 
                                 <div className="enter">
@@ -136,10 +136,10 @@ const RegistrationPage = () => {
                                 <div className="enter">
                                     <label className="login-form-text" htmlFor="password2"><b>Repeat Password</b></label>
                                     <input className="input-login" type="password" name="password2" onChange={handleChange} required />
-                                    {errors.password2 && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{errors.password2}</p>}
+                                    {errors.password2 && <p className="error">{errors.password2}</p>}
                                 </div>
 
-                                {submitError && <p className="error" style={{ color: '#e57373', fontSize: '13px', margin: '4px 0' }}>{submitError}</p>}
+                                {submitError && <p className="error">{submitError}</p>}
 
                                 <button className="button-login" type="submit" disabled={isLoading}>
                                     {isLoading ? "Signing up..." : "Sign up"}
@@ -159,13 +159,12 @@ const RegistrationPage = () => {
                                             title="Coming soon"
                                         >
                                             Sign up by Google (soon)
-                                            <img className="google-icon" src="/assets/icons/google.svg" alt="Google" style={{ transform: 'translateY(4px)', width: "30px", height: "30px", opacity: 0.5 }} />
                                         </button>
                                     )}
                                 </div>
 
                                 <div className="register-redirect">
-                                    <span style={{ color: 'white' }}>Already have an account?</span>
+                                    <span style={{ marginRight: '6px' }}>Already have an account?</span>
                                     <Link to="/" className="register-link">Sign In</Link>
                                 </div>
                             </form>
